@@ -1,5 +1,15 @@
 # Fairness bounds for Linux EEVDF and its original model
 
+## Can the pairwise fairness bound be unconditional?
+
+[Read the paper](paper/pairwise_eevdf.pdf) · [Reproduce the proofs, kernel replay and 48 measurements](linux/pairwise/README.md)
+
+**No finite additive bound holds at the nominal service ratio across arbitrary workloads.** In a Linux 6.18.64 scheduling model two continuously runnable nice-0 threads can have equal ideal rates throughout and still accumulate a difference of 1.2 ms every 12 ms. One moves between a shared CPU and an empty CPU. The difference can keep growing even as the average migration frequency tends to zero.
+
+On one CPU, three nice-0 tasks with intended shares of one third show a separate integer rounding effect. The two children of the larger group each gain one tick every 126,314 ticks. In the specified fixed-charge tree the smallest stable multiplier is 42105/42104 and the exact cap at that ratio is 8 ms. The paper also gives the optimal multiplier for static trees and exact caps for a fixed two-entity queue.
+
+Run `sh linux/pairwise/check.sh`. The model prescribes clock and placement events. Live measurements cover deliberate affinity changes and do not establish a long-run rate or a violation of a Linux API guarantee.
+
 ## Fairness when workloads change
 
 [Read the paper](paper/dynamic_eevdf.pdf) · [Proofs, source replay and data](linux/dynamic/README.md)
@@ -58,6 +68,8 @@ pdflatex -halt-on-error -interaction=nonstopmode eevdf_ams.tex
 
 | File in EEVDF/ | Verified content |
 |---|---|
+| [Migration.lean](EEVDF/Migration.lean) | Placement, deadlines, periodic and sparse growth, alternating visits and unequal-load arithmetic |
+| [Pairwise.lean](EEVDF/Pairwise.lean) | Integer tag bounds, forced counts, divergence, fixed group conversion and exact 8 ms corrected cap |
 | [Dynamic.lean](EEVDF/Dynamic.lean) | Equal pair, repeated cycles, interval registers and the finite-roster runnable bound |
 | [Fluid.lean](EEVDF/Fluid.lean) | GPS last-zero and maximum inequalities, finite-roster and weighted mean certificates |
 | [Linux.lean](EEVDF/Linux.lean) | Fixed-tick 32-peer recurrence, exact range and supporting arithmetic for variable charges and measured service |
@@ -69,4 +81,4 @@ pdflatex -halt-on-error -interaction=nonstopmode eevdf_ams.tex
 | [Vector.lean](EEVDF/Vector.lean) | Fixed-population accounting identity, comparison between cutoffs and elimination of the tag gap |
 | [Turns.lean](EEVDF/Turns.lean) | Linear first-round lag in the separate equal-turn model |
 
-Audit.lean prints the dependencies for 62 declarations. The [recorded audit](audit.txt) uses only standard Lean axioms. The general inequalities use integer scaling and local conditions. The mathematical reductions from continuous time and full scheduling histories to those conditions, limiting lower constructions, and general constant-turn maximum are proved in the paper. The repository contains no formal semantics for Linux C code.
+Audit.lean prints the dependencies for 91 declarations. The [recorded audit](audit.txt) uses only standard Lean axioms. The general inequalities use integer scaling and local conditions. The mathematical reductions from continuous time and full scheduling histories to those conditions, limiting lower constructions, and general constant-turn maximum are proved in the paper. The repository contains no formal semantics for Linux C code.

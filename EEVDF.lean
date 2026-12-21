@@ -8,3 +8,5 @@ import EEVDF.Vector
 import EEVDF.Linux
 import EEVDF.Dynamic
 import EEVDF.Fluid
+import EEVDF.Pairwise
+import EEVDF.Migration

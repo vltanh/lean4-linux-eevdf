@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Single CPU, single leaf, fixed population, ordinary task accounting.
+// Base model has one CPU and leaf. PAIRWISE adds queue and group links.
 typedef uint64_t u64;
 typedef int64_t s64;
 typedef uint32_t u32;
 struct load_weight {unsigned long weight; u32 inv_weight;};
 struct sched_entity {
+#ifdef PAIRWISE
+    struct cfs_rq *home,*child;
+    struct sched_entity *parent;
+    int depth;
+#endif
     struct rb_node run_node;
     struct load_weight load;
     u64 vruntime,deadline,min_vruntime,min_slice,max_slice,vprot,slice,exec_start;
@@ -12,8 +17,18 @@ struct sched_entity {
     s64 vlag;
     bool custom_slice,rel_deadline,on_rq,sched_delayed;
 };
-struct task_struct {struct sched_entity se; int id;};
+struct task_struct {struct sched_entity se; int id;
+#ifdef PAIRWISE
+    const int *sched_class;
+#endif
+};
 struct cfs_rq {
+#ifdef PAIRWISE
+    struct rq *owner;
+    struct task_group *tg;
+    struct {unsigned long load_avg;} avg;
+    long tg_load_avg_contrib;
+#endif
     struct sched_entity *curr,*next;
     struct rb_root_cached tasks_timeline;
     struct load_weight load;
