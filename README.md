@@ -1,4 +1,14 @@
-# Sharp service bounds for EEVDF with early completion
+# Fairness bounds for Linux EEVDF and its original model
+
+## Recurring service lag in Linux 6.18.64
+
+[Read the Linux paper](paper/linux_eevdf.pdf) · [Reproduce the checks](linux/README.md) · [Lean proofs](EEVDF/Linux.lean) · [Source replay](linux/replay/half.csv)
+
+A normal-priority task can fall **26.213 ms behind** its proportional share with a 4 ms tick and a default 2.8 ms slice. The example uses 32 continuously runnable nice-19 peers on one fair runqueue. In the fixed-tick recurrence the deficit recurs. After startup the rounded raw lag at round ends takes every integer value from 25,761,702 to 27,038,297 ns. Later compensation does not impose a one-tick bound on these peaks.
+
+The paper separates the Lean arithmetic, the compiled Linux scheduler functions and 48 live trials. It addresses an interpretation discussed [on LKML](https://lkml.iu.edu/2306.1/00434.html). The live statistics cover the observed workers only. Use `sh linux/check.sh` to verify this study.
+
+## The 1996 model with early completion
 
 [Read the AMS manuscript](paper/eevdf_ams.pdf) · [LaTeX](paper/eevdf_ams.tex) · [Lean index](EEVDF.lean) · [28-turn trace](experiments/witness6.csv)
 
@@ -6,7 +16,7 @@ Can one task fall arbitrarily far behind because another task finishes early? Ye
 
 The claim concerns the paper's individual lag and lateness statements. The one-quantum guarantee when **every** announcement is short survives. Linux uses a different renewal rule. The manuscript treats overrun and the archived Linux observations separately.
 
-## Sharp answer
+### Sharp answer
 
 Let the quantum be q, the tracked task have share f and all its requests be at most q. Let E bound unused service per peer request. For each fixed population size, optimizing over the remaining shares and request streams gives the following lag suprema.
 
@@ -20,7 +30,7 @@ For a single erroneous peer of share g with all weights fixed, the leading coeff
 
 [The 2000 correction by Goddard and Tang](https://www.researchgate.net/publication/228727930_EEVDF_proportional_share_resource_allocation_revisited) already challenges the timing theorem for a changing system. We found no earlier single-refund fixed-population refutation. Priority remains unconfirmed. See Section 10 for related work and the unavailable technical memorandum.
 
-## Verify
+### Verify the early-completion study
 
 Use Lean 4.19.0 with Lake and Python 3.10 or later. Lean imports only Std. No kernel changes, network access or Linux experiments are needed after installing the tools.
 
@@ -36,10 +46,11 @@ The last command builds the proofs, checks the axiom inventory, and runs the Pyt
 pdflatex -halt-on-error -interaction=nonstopmode eevdf_ams.tex
 ```
 
-## Formal scope
+## Formal scope of both studies
 
 | File in EEVDF/ | Verified content |
 |---|---|
+| [Linux.lean](EEVDF/Linux.lean) | Fixed-tick 32-peer recurrence, exact range and supporting arithmetic for variable charges and measured service |
 | [Counterexample.lean](EEVDF/Counterexample.lean) | Symbolic three-client recurrence, eligibility, unique decisions, unbounded lag and lateness with arbitrarily small relative error |
 | [Pair.lean](EEVDF/Pair.lean) | Two examples of inherited lag on newly issued unit requests |
 | [Bound.lean](EEVDF/Bound.lean) | List-valued cutoff potential under entry, permutation, service and selected departure. Affine and short-client inequalities |
@@ -48,4 +59,4 @@ pdflatex -halt-on-error -interaction=nonstopmode eevdf_ams.tex
 | [Vector.lean](EEVDF/Vector.lean) | Fixed-population accounting identity, comparison between cutoffs and elimination of the tag gap |
 | [Turns.lean](EEVDF/Turns.lean) | Linear first-round lag in the separate equal-turn model |
 
-Audit.lean prints the dependencies for 23 declarations. The [recorded audit](audit.txt) uses only standard Lean axioms. The general inequalities use integer scaling and local conditions. The mathematical reductions from continuous time and full scheduling histories to those conditions, limiting lower constructions, and general constant-turn maximum are proved in the paper. The repository contains no formal semantics for Linux C code.
+Audit.lean prints the dependencies for 41 declarations. The [recorded audit](audit.txt) uses only standard Lean axioms. The general inequalities use integer scaling and local conditions. The mathematical reductions from continuous time and full scheduling histories to those conditions, limiting lower constructions, and general constant-turn maximum are proved in the paper. The repository contains no formal semantics for Linux C code.

@@ -1,0 +1,4 @@
+rounds 2000000 boundary tie indices p [919999]
+distinct nanosecond values without the tie 1276596
+minimum 25761702 maximum 27038297
+multiplicities without the tie 1 2
