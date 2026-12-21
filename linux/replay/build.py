@@ -1,5 +1,5 @@
 """Compile unmodified selected scheduler functions and the kernel RB tree in userspace.
-Use a checkout of gregkh/linux v6.18.64 or the eight pinned files. No modules or privileges.
+Use a checkout of gregkh/linux v6.18.64 or the pinned files. No modules or privileges.
 """
 from hashlib import sha256
 from pathlib import Path

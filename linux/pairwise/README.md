@@ -1,6 +1,6 @@
 # Pairwise service under migration and hierarchy
 
-[AMS manuscript](../../paper/pairwise_eevdf.pdf) · [TeX](../../paper/pairwise_eevdf.tex) · [Migration](../../EEVDF/Migration.lean) · [Pairwise counts](../../EEVDF/Pairwise.lean)
+[AMS manuscript](../../docs/paper/pairwise_eevdf.pdf) · [TeX](../../docs/paper/pairwise_eevdf.tex) · [Migration](../../EEVDF/Migration.lean) · [Pairwise counts](../../EEVDF/Pairwise.lean)
 
 For two continuously busy threads let the measured difference be service to B minus r times service to K. A fixed additive bound for every interval is impossible at the nominal ratio even under the simple cases below. Arbitrary other loads and affinities also rule out every fixed finite multiplier. These are unwrapped scheduling recurrences with stated charge and dispatch conditions.
 
@@ -22,10 +22,10 @@ sh linux/pairwise/check.sh
 sh linux/pairwise/check.sh --source /path/to/linux
 ```
 
-The default downloads the eight files named in [sources.sha256](../replay/sources.sha256). Both modes check hashes. No root privileges, modules or live measurements are needed. To compile the paper use pdflatex twice from paper/.
+The default downloads the files named in [sources.sha256](../replay/sources.sha256). Both modes check hashes. No root privileges, modules or live measurements are needed. See the [typesetting instructions](../../docs/verification.md#manuscripts).
 
-- [verify.py](verify.py) compiles selected kernel functions with [build.py](../replay/build.py) and checks [replay.txt](replay.txt) using independent integer formulas. The C driver asserts local decisions. Its m and s modes prescribe repeated and sparse moves, a checks aligned visits, h checks group counts, f uses one charge per tick and t splits one thread's charge. The table at the top gives all 40 nice settings. A zero split means the fast path is exact.
-- [exact.py](exact.py) directly enumerates deterministic schedules with both tie conventions. It checks 8,192 pair caps and 73,728 bounds for children, including equality in 53,388 coprime cases.
+- [verify.py](verify.py) compiles selected kernel functions with [build.py](../replay/build.py) and checks [replay.txt](replay.txt) using independent integer formulas. The C driver asserts local decisions. Its m and s modes prescribe repeated and sparse moves, a checks aligned visits, h checks group counts, f uses one charge per tick and t splits one thread's charge. The table at the top covers the Linux nice range. A zero split means the fast path is exact.
+- [exact.py](exact.py) directly enumerates deterministic schedules with both tie conventions. It checks pair caps, bounds for children and equality in the coprime cases.
 - [analyze.py](analyze.py) reads [observations.zip](observations.zip). It checks both workers' weights, policies, slices, voluntary switches and migration counts, then recomputes [summary.txt](summary.txt). All gaps and joint read durations are in ms. The checkpoint columns give cumulative medians at 25%, 50% and 75% of elapsed time.
 - The Lean audit includes the gap, counts, divergence, deadline arithmetic, sparse construction, alternating visits, group example and sharp corrected group bound. The full tree, residue argument and ties to Linux source are proved on paper. The project has no formal model of the whole kernel.
 
@@ -35,7 +35,7 @@ The default downloads the eight files named in [sources.sha256](../replay/source
 
 ## Optional live runs
 
-The two archived experiments used one x86-64 Linux 6.18.64 environment. To make new records choose fresh filenames. The observation script binds only its own processes, needs at least three allowed logical CPUs for the short runs and seven for follow-up, and expects Linux per-task scheduling statistics.
+The archived experiments used one x86-64 Linux 6.18.64 environment. To make new records choose fresh filenames. The observation script binds only its own processes, needs at least three allowed logical CPUs for the short runs and seven for follow-up, and expects Linux per-task scheduling statistics.
 
 ```sh
 python3 linux/pairwise/observe.py fresh.json

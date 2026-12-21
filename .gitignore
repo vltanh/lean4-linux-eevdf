@@ -1,9 +1,9 @@
 .lake/
 __pycache__/
 *.pyc
-paper/*.aux
-paper/*.out
-paper/*.log
+docs/paper/*.aux
+docs/paper/*.out
+docs/paper/*.log
 experiments/data/
 experiments/replication/
 experiments/worker

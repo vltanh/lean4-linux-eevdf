@@ -2,12 +2,7 @@
 # Run from any directory. Give --source an absolute path to Linux v6.18.64.
 set -eu
 cd "$(dirname "$0")/.."
-out=$(mktemp -d)
-trap 'rm -rf "$out"' EXIT
-export PYTHONDONTWRITEBYTECODE=1
-lake build
-lake env lean Audit.lean > "$out/audit.txt"
-diff -u audit.txt "$out/audit.txt"
+. scripts/replay-env.sh
 python3 linux/replay/verify.py "$@" > "$out/result.txt"
 diff -u linux/replay/result.txt "$out/result.txt"
 python3 linux/replay/tickverify.py "$@" > "$out/rates.txt"
@@ -23,9 +18,9 @@ do
 done
 python3 linux/measurements/certificate.py > "$out/certificate.txt"
 diff -u linux/measurements/certificate.txt "$out/certificate.txt"
-mkdir "$out/paper" "$out/linux" "$out/linux/replay"
-cp paper/trace.py "$out/paper/"
+mkdir -p "$out/docs/paper" "$out/linux/replay"
+cp docs/paper/trace.py "$out/docs/paper/"
 cp linux/replay/full.csv "$out/linux/replay/"
-python3 "$out/paper/trace.py"
-diff -u paper/linux_trace.dat "$out/paper/linux_trace.dat"
-echo 'Lean audit, 360000 scheduler ticks, 48 trials, interval certificate and figure passed.'
+python3 "$out/docs/paper/trace.py"
+diff -u docs/paper/linux_trace.dat "$out/docs/paper/linux_trace.dat"
+echo 'Lean audit, scheduler ticks, archived trials, interval certificate and figure passed.'

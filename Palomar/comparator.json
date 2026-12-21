@@ -1,0 +1,33 @@
+{
+  "challenge_module": "Palomar.Challenge",
+  "solution_module": "Palomar.Solution",
+  "theorem_names": [
+    "EEVDFClaim.threshold",
+    "EEVDFClaim.mobile",
+    "EEVDFClaim.queueSplit",
+    "EEVDFClaim.fixedQueues",
+    "EEVDFClaim.forcedMoves",
+    "EEVDFClaim.sparse",
+    "EEVDFClaim.flat",
+    "EEVDFClaim.tree",
+    "EEVDFClaim.treeAllowance",
+    "EEVDFClaim.equalShareFails",
+    "EEVDFClaim.quarter",
+    "EEVDFClaim.sharp",
+    "EEVDFClaim.twoReferences",
+    "EEVDFClaim.tick180",
+    "EEVDFClaim.roundRange",
+    "EEVDFClaim.spectrum",
+    "EEVDFClaim.wellFormed",
+    "EEVDFClaim.recurrence",
+    "EEVDFClaim.deadlineCrossing",
+    "EEVDFClaim.refund"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

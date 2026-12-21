@@ -1,0 +1,661 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage[letterpaper,margin=1.12in,headheight=14pt]{geometry}
+\usepackage{amssymb,booktabs,tikz}
+\definecolor{ink}{RGB}{6,84,112}
+\definecolor{warm}{RGB}{160,63,20}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=ink,urlcolor=ink,
+pdftitle={Pairwise service bounds for Linux EEVDF under migration and group scheduling}]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ceil}[1]{\left\lceil #1\right\rceil}
+\newcommand{\floor}[1]{\left\lfloor #1\right\rfloor}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\begin{document}
+\title[Pairwise service bounds for Linux EEVDF]{Pairwise service bounds for Linux EEVDF\\ under migration and group scheduling}
+\date{December 21, 2026}
+\subjclass[2020]{Primary 68M20. Secondary 90B35, 68Q60}
+\keywords{Linux, EEVDF, pairwise fairness, migration, hierarchical scheduling, rounding}
+\begin{abstract}
+Can two continuously busy tasks with equal CPU entitlements accumulate
+an arbitrarily large difference in processor time? In a model of Linux
+6.18.64 the answer is yes. When together they split one CPU in the
+ideal allocation. When apart each can use a whole CPU. A schedule of
+two moves every 12 milliseconds gives one task 9.2 milliseconds and
+the other 8. The difference survives even if we count only the time
+spent competing on one CPU. Its total can grow without bound as the
+average migration frequency tends to zero.
+
+On a single CPU an independent effect comes from integer accounting.
+Three tasks in groups with nominal shares of one third each accumulate
+a one-tick difference every 126,314 ticks. Changing the comparison
+ratio from $1$ to $42105/42104$ gives an optimal eight-millisecond
+bound in this example. We derive the exact multiplier for any fixed
+tree under full tick charges and the optimal additive constant for two
+entities. Lean proofs, selected kernel functions and live trials address
+different parts of the analysis.
+\end{abstract}
+\maketitle
+
+\section{The question and its quantifiers}
+Write $A_X(s,t)$ for CPU service to a single thread $X$ on $[s,t]$.
+For an ordered pair of permanently runnable fair-class threads $K,B$ and
+a prescribed service ratio $r\ge0$, consider
+\begin{equation}\label{eq:cap}
+ D_r(s,t)=A_B(s,t)-r A_K(s,t)\le C .
+\end{equation}
+A workload-independent cap may depend on the parameters of the
+comparison, such as fixed weights and tick length. It must be independent
+of the length of the interval and of the number and timing of arrivals,
+departures and moves. Failure even for a single fixed pair on prefixes
+refutes such a cap. Swapping names handles the reverse inequality for
+equal weights. Here $r=w_B/w_K$ for nominal weights on one queue. For
+groups we also test the ratio of ideal path shares, so that a difference
+intended by the configuration does not count as error.
+
+The distinction matters to estimates based on pairwise bounds.
+For example, if a single resource serves just two equal busy threads,
+the deficit of $K$ relative to half the delivered service is exactly
+$D_1/2$. In the companion study \cite{companion}, bounds of the form
+\eqref{eq:cap} are hypotheses in a reduction to fluid comparisons.
+We ask whether Linux supplies those hypotheses without restrictions.
+The scheduler documentation \cite{docs,cg} describes policy and weights.
+It states no universal constant of the form \eqref{eq:cap}.
+
+\begin{theorem}\label{th:main}
+There is no finite workload-independent cap at the nominal ratio in
+the unbounded-time scheduling model below. Each of the following is
+sufficient, with fixed weights and no sleeping.
+\begin{enumerate}
+\item Two equal nice-0 threads alternate between shared and separate
+execution with equal feasible ideal rates at every instant.
+At elapsed times $12n$ ms one can have $D_1=1.2n$ ms.
+\item A single CPU schedules three nice-0 threads under two static
+groups giving each thread the same nominal share. At times
+$505.256n$ seconds one can have $D_1=4n$ ms.
+\item A single queue schedules two ordinary threads at nice 0 and
+nice $+1$. Under fixed full charges,
+$D_{820/1024}=3.046875n$ ms after $8{,}995{,}121n$ ticks.
+\end{enumerate}
+\end{theorem}
+Parts 1--3 follow respectively from Sections~\ref{sec:move},
+\ref{sec:tree} and \ref{sec:integer}. Each is a subclass argument.
+A rule valid for a larger class must cover every subclass. Simultaneous
+migration and group changes are unnecessary.
+
+\subsection{The unrestricted capacity bound}
+For an interval of duration $H$, one always has $D_r\le H$ in a
+unit-speed service model. No smaller uniform envelope is possible
+if arbitrary background populations and affinities are allowed.
+Give $B$ a CPU alone. Put $K$ last among $m+1$ equal, initially tied
+tasks on a second CPU with full tick charges of length $T$. Until each
+has received a turn, a served task is above the mean and an unserved
+one is eligible. Taking $mT\ge H$ gives $D_r=H$ for every $r$.
+One can keep $m$ fixed to disprove any proposed finite multiplier:
+choose $m+1>r$. In every complete round $B$ receives $(m+1)T$
+against $K$'s $T$, so the difference grows linearly. The pointwise
+equality for all $H$ uses unbounded population size in the mathematical
+model. The statement abstracts away machine process limits. Already
+$m=1$ refutes $r=1$. These unequal opportunities are an elementary
+obstruction. The main examples remove it.
+
+\subsection{Trace semantics and scope}
+We model the fair scheduler in Linux stable v6.18.64
+\cite{fair,core,feat}. We use logical, unwrapped service counters,
+integer nanoseconds, 64-bit weight conventions, full task clocks
+between events and immediate dispatch at designated rescheduling points.
+An infinite family means arbitrarily long finite prefixes of these
+recurrences. All relevant local comparisons are on small differences.
+We make no assertion about infinite physical counters, exact arrival
+times on hardware or which traces a particular load balancer generates.
+Intervals cutting a charge use linear service interpolation.
+
+Take $T=4$ ms and base slice $R=2.8$ ms, corresponding to 250 Hz
+and the scaled slice in the replay. No high-resolution fair tick,
+bandwidth throttling, external work, buddy nomination or voluntary
+yield is used. We initialize aligned virtual runtimes (tags) and full
+relative deadlines. A full deadline is the ordinary state following
+renewal. We specify the initial state directly and exclude half-deadline
+fork placement. Our analysis allows external changes to singleton CPU
+affinity. It describes the scheduling decisions given those events.
+It does not provide a formal semantics of system calls or prove a
+particular hardware execution reachable from boot.
+
+\section{A repeated move with symmetric opportunities}\label{sec:move}
+At nice 0 tag advance equals service. The eligibility test compares
+the tag with a weighted mean by cross multiplication. For two positive
+weights the smaller tag alone is eligible unless they coincide. A
+running entity whose tag reaches its deadline renews it at its new tag
+plus $R$. On a non-sleep dequeue the scheduler records lag and saves
+the relative deadline. On a migrated enqueue it transports that deadline
+to the new tag. The placement correction for lag requires a nonempty
+destination. On an empty destination the incoming entity starts at the
+local origin. Conversely, a sole departing entity has zero lag and
+therefore joins a singleton at the resident's tag. These facts follow
+from \code{vruntime\_eligible}, \code{update\_deadline},
+\code{dequeue\_entity} and \code{place\_entity} in \cite{fair}.
+
+Keep $K$ on CPU 0. Thread $B$ moves to the empty CPU 1 at time $e$
+and back to CPU 0 at time $T+p$, measured from the beginning of a
+three-tick period. Both CPUs have common tick boundaries. Use even
+integer nanoseconds in the rectangle
+\begin{equation}\label{eq:rect}
+ 1.4\le e\le1.8,\qquad 2.2\le p\le2.6
+ \qquad\text{(times in ms)}.
+\end{equation}
+The evenness only simplifies a half-difference in the affinity update.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=.385in,y=.34in,font=\small]
+\foreach \x in {0,4,8,12}{
+ \draw[black!45,dashed] (\x,-.25)--(\x,2.5);
+ \node[below] at (\x,-.25){\x};
+}
+\node[left] at (0,1.85){CPU 0};
+\node[left] at (0,.55){CPU 1};
+\fill[ink] (0,1.52) rectangle (8,2.18);
+\fill[warm] (8,1.52) rectangle (12,2.18);
+\fill[black!7] (0,.22) rectangle (12,.88);
+\fill[warm] (1.4,.22) rectangle (6.6,.88);
+\node[white] at (4,1.85){$K$ \quad 8 ms};
+\node[white] at (10,1.85){$B$ \quad 4 ms};
+\node[white] at (4,.55){$B$ \quad 5.2 ms};
+\node[black!70] at (9.4,.55){idle};
+\foreach \x in {1.4,6.6}{
+ \draw[warm,thin] (\x,.89)--(\x,1.51);
+ \node[below,warm] at (\x,-.25){\x};
+}
+\node[right] at (12.35,-.53){ms};
+\end{tikzpicture}
+\caption{One period. The brown time on the second CPU is matched by
+equal service to $K$ on the first. The entire 1.2 ms difference is
+earned while the threads compete for CPU 0.}
+\label{fig:phase}
+\end{figure}
+
+\begin{proposition}\label{prop:strict}
+Every period in \eqref{eq:rect} gives
+$A_K=2T$ and $A_B=2T+p-e$. The parameters may vary by period.
+All comparisons that decide competition after initialization are strict.
+\end{proposition}
+\begin{proof}
+Start a period with $K$ current at tag $k$, $B$ queued at $k+p_0$,
+and both relative deadlines $R$. Take $p_0=0$ initially with $K$
+chosen first, and thereafter the previous value of $p$.
+
+At departure $K$ has advanced by $e<R$. The saved lag of $B$ is
+$(e-p_0)/2$. For each later period this lies in $[-0.6,-0.2]$ ms,
+well inside the lag clamp. An affinity save followed by restoration
+on the same queue recovers the old tag: with equal weights the placement
+multiplier is two. The actual move then takes $B$ to an empty queue,
+where its old lag has no effect.
+
+At time $T$ the tag of $K$ is $k+T$ and it renews. Thread $B$ has
+received $T-e<R$. At the return its total solo service $T-e+p$ exceeds
+$R$, so it renews on the departure update. Its solo lag is zero. On
+return both tags are $k+T+p$. The two remaining deadlines relative to
+that tag are $R-p$ for $K$ and $R$ for $B$. Thus $K$ continues
+whether or not its current slice is protected.
+
+At $2T$ thread $K$ renews at $k+2T$, strictly above $k+T+p$.
+Only $B$ is eligible. It runs for $T$, renews and ends at $k+2T+p$.
+Only $K$ is eligible at $3T$. This is the stated initial state translated
+by $2T$ with $p_0$ replaced by $p$. Summing the charges gives the claim.
+\end{proof}
+
+The ideal work-conserving equal allocation is feasible pointwise.
+It gives each thread $1$ while apart and $1/2$ while together. The
+two threads thus have identical ideal service $2T+(p-e)/2$ per
+period. At $e=1.4$, $p=2.6$ each is due 8.6 ms. The shortfall of
+$K$ is 0.6 ms, half the observed service difference. The difference
+also holds if we sum service only over shared portions of the trace.
+This last sum is over a union of visits. It does not assert a large
+discrepancy within any one uninterrupted visit.
+
+\begin{corollary}[Vanishing frequency]
+There are traces with $D_1\to\infty$ and with the number of migrations
+per unit time tending to zero.
+\end{corollary}
+\begin{proof}
+Between moves one may insert any number of pairs of shared ticks at
+the end of a period. Indeed $0<p<T$, so $K$ and then $B$ run and
+the tag difference returns to $p$. After period $i$, starting with
+$i=0$, insert $i$ pairs. After $n$ periods the elapsed time is
+$T(n^2+2n)$, the number of moves is $2n$ and the difference for
+fixed $e,p$ is $n(p-e)$. Within any inserted pair the difference can
+decrease by at most $T$ and the three-tick portion has bounded length.
+The limits therefore hold along the entire trace.
+\end{proof}
+
+\subsection{The price of counting visits}
+Here is one precise restriction that restores a bound. Suppose
+the shared portions consist of whole tick grants starting at parity
+with fresh deadlines, and the service between visits is equal.
+For a tied pick let the queued entity win against an unprotected
+current entity, as in \code{pick\_eevdf}. Starting from parity, a
+winner moves ahead by $T$, the other runs, and at the next tie the
+first is queued. Thus service alternates. Any contiguous part of a
+visit, even with fractional endpoints, has absolute difference at
+most $T$, by the range of its prefix difference.
+
+\begin{proposition}
+For an interval meeting $h$ such visits, with equal concurrent solo
+service outside them, the sharp bound is $|D_1|\le hT$.
+\end{proposition}
+\begin{proof}
+Sum the preceding inequalities. For equality let both threads run
+alone for one tick, then move $B$ to $K$ immediately after the tick.
+Both deadlines are fresh, the old protection of $K$ has expired and
+$B$ wins the tie. After one tick $K$ is selected. Move $B$ immediately
+to the empty queue and repeat. The contribution of every visit is $T$.
+This construction uses a tick-boundary tie. Proposition~\ref{prop:strict}
+avoids that dependency.
+\end{proof}
+
+\section{Exact bounds on a fixed two-entity queue}\label{sec:integer}
+Let each turn last $T$ and advance the tag by $a$ for $K$ or $b$
+for $B$, positive integers. At every turn boundary protection has
+expired and an entity of smaller tag runs next. Let $i,j$ be their
+respective turn counts from an aligned start. Define
+\[
+ x=jb-ia,\qquad g=\gcd(a,b),\qquad L=(a+b)/g.
+\]
+At a tie either entity may run unless otherwise specified.
+
+\begin{theorem}\label{th:pair}
+For this queue a finite cap in \eqref{eq:cap} exists exactly for $r\ge a/b$.
+For a fixed winner at every tie and $r\ge a/b$, the least cap is
+\begin{equation}\label{eq:stair}
+ C(r)=T\max_{0\le u<b/g,\ u\in\mathbb Z}
+ \left(\ceil{(u+1)a/b}-ru\right).
+\end{equation}
+In particular $C(a/b)=T(a+b-g)/b$. With arbitrary tie decisions,
+$T(a+b)/b$ is always sufficient at that multiplier.
+\end{theorem}
+\begin{proof}
+A $K$ turn requires $x\ge0$ and subtracts $a$. A $B$ turn requires
+$x\le0$ and adds $b$. Induction gives $-a\le x\le b$. At every
+multiple $nL$ of $L$, the gap is divisible by $a+b$ because each
+step adds $b$ modulo $a+b$. Thus $x=0$ and $(i,j)=(nb/g,na/g)$.
+This proves necessity. At $r=a/b$ the score from time zero is $Tx/b$,
+which proves sufficiency and the arbitrary-tie bound by subtraction.
+Service is nonnegative, so increasing $r$ preserves any upper bound.
+
+With a fixed winner, one endpoint of $[-a,b]$ is excluded. The
+remaining multiples of $g$ form a complete residue system modulo
+$a+b$ on that lattice. They are visited once per $L$ turns since
+$b/g$ and $L$ are coprime. Hence the range has width $a+b-g$.
+An interval with $u$ turns of $K$ and $v$ turns of $B$ satisfies
+\[
+ vb-ua\le a+b-g,\qquad
+ v\le\floor{(ua+a+b-g)/b}=\ceil{(u+1)a/b}.
+\]
+For any $u$ choose this largest $v$ and start at the lowest gap.
+The desired displacement $vb-ua$ lies between zero and $a+b-g$.
+After $u+v$ steps the congruence and the unique representative force
+precisely this displacement, hence these counts. Increasing $u$ by
+$b/g$ increases $v$ by $a/g$ and cannot improve the score. This
+proves \eqref{eq:stair}. A maximum rise of a piecewise linear score
+occurs at vertices, so arbitrary real endpoints give the same answer.
+\end{proof}
+
+\subsection{Varying charges}
+The same argument gives an optimal multiplier when each entity may
+independently choose a grant from a finite menu of pairs $(q,d)$ of
+positive service and tag advance. Suppose each grant starts with a
+smaller or equal tag and ends at a new choice. Let $\alpha$ be the
+largest $d/q$ for $K$, $\beta$ the smallest for $B$, and $d_X^+$
+the largest advance of $X$. Then
+\begin{equation}\label{eq:menus}
+ r_*=\alpha/\beta,\qquad C(r_*)\le (d_K^++d_B^+)/\beta.
+\end{equation}
+Indeed, at grant boundaries the change in tag gap is at least
+$\beta A_B-\alpha A_K$ and at most $d_K^++d_B^+$ by the same
+induction. Real endpoints follow by linearity of service during
+each turn. Repeating the two extremal grants holds the tag gap bounded
+while both service totals diverge, forcing the ratio $\alpha/\beta$.
+Independence matters for the converse. Linux does not necessarily
+realize all combinations in a menu.
+
+\subsection{The integer map in the kernel}
+Let $w$ be the unscaled load, $z$ the reciprocal and $Q=2^{22}$.
+For nice levels, the arrays in \cite{core} supply $w,z$.
+For $w=1024$ use the identity. Otherwise \code{calc\_delta\_fair}
+for our inputs implements
+\[
+ d(q)=\floor{qz/Q}.
+\]
+The internal product $1024z$ has ten low zero bits. The shift
+needed to fit it into 32 bits discards only zeros. The final right
+shift implements the floor \cite{fair}. At all 40 nice levels
+$d(T)>d(R)>0$, so each full tick renews the deadline. With two
+entities the non-tie selection depends only on their tag order.
+At parity distinct offsets choose the earlier deadline. Equal offsets
+with expired protection give the queued entity precedence. For
+equal increments and offsets this repeats the first tie winner.
+
+For nominal $r=w_B/w_K$ the one-sided condition is precisely
+$aw_K\le bw_B$. Both directions hold exactly at equality.
+Our independent integer check of the table in \cite{core} finds
+equality in only two of the 780 distinct unordered nice pairs,
+$(+4,+14)$ and $(+18,+19)$. In the other 778 one direction diverges
+in the full-charge model. This count is about exact arithmetic over
+arbitrary horizons. It conveys no lower bound on the size of a
+short-run discrepancy on hardware.
+
+For nice 0 against $+1$, $a=4{,}000{,}000$, $w_B=820$,
+$z_B=5{,}237{,}765$ and $b=4{,}995{,}121$ in nanoseconds.
+The product difference $1024a-820b=780$ yields
+$T(780/1024)=3{,}046{,}875$ ns per $a+b$ ticks,
+or about ten hours per block. This proves part 3.
+
+Even identical nice levels can differ if their accounting is
+partitioned differently. For two nice $+1$ threads, charge $K$
+once and $B$ in two halves without a dispatch at the split. The
+advance of $B$ is $4{,}995{,}120$, one unit smaller. Each block of
+$9{,}990{,}241$ ticks gives $B$ one extra tick. In general the split
+at $q$ loses a unit exactly when $qz\bmod Q>Tz\bmod Q$. The replay
+finds a split for every nonzero nice level, using a half tick or a
+point between $1{,}000{,}000$ and $1{,}000{,}100$ ns. The half tick
+alone works for 24 levels. A systematic difference in update timing
+is an additional assumption in this example.
+
+\section{Static scheduling trees}\label{sec:tree}
+Consider a finite tree on one CPU with fixed positive loads. Every
+leaf is busy. Each tick chooses a path from the root, and every
+selected child on the path is charged one full tick. At each node
+child $i$ starts with tag zero, advances by $d_i>0$ per turn and
+has deadline offset $S_i$ with $0<S_i\le d_i$. All offsets are
+constant. At a selection, choose an earliest deadline among eligible
+children. A singleton follows the same rule. This model covers the
+fixed group replay, with no changes in effective parent weights.
+
+\begin{theorem}\label{th:tree}
+At each node put
+\[
+ p_i=\frac{1/d_i}{\sum_j1/d_j},\qquad
+ M=\max_j S_j+\max_j(d_j-S_j),\qquad
+ e_i=(1-p_i)M/d_i.
+\]
+Starting with $P=1,E=0$ at the root, give each child
+$P_i=p_i P$ and $E_i=p_i E+e_i$. The least multiplier admitting a
+finite cap from $K$ to $B$ is $P_B/P_K$. For any $r\ge P_B/P_K$,
+$2T(E_B+rE_K)$ suffices.
+\end{theorem}
+\begin{proof}
+The least tag $v$ is eligible. The winning deadline is at most
+$v+\max S_j$. After the turn, the winner's tag is at most $v+M$.
+The minimum cannot decrease. Induction bounds the spread by $M$.
+If $n$ turns reached the node and $n_i$ went to $i$, the local tags
+are $d_i n_i$. Their mean with weights $p_i$ equals $n/\sum_j1/d_j$.
+A tag differs from this mean by at most $(1-p_i)M$ since its own
+term contributes zero to the difference. Division by $d_i$ gives
+$|n_i-p_i n|\le e_i$. Substitution along a path yields
+$|N_X-P_X N|\le E_X$ for the count of any leaf after $N$ root turns.
+Subtract the endpoint bounds on the two leaves and use
+$P_B-rP_K\le0$. Linear interpolation preserves the prefix estimates.
+For a smaller multiplier the prefix score has strictly positive
+linear coefficient and bounded error.
+\end{proof}
+
+With integer advances, deterministic finite tie state and rules
+invariant under local translation, there is also a finite algorithm
+for the best constant. Subtract each node's minimum after every turn.
+By the spread bound only finitely many normalized states occur,
+including the tie state. Stop at the first repeat and record the
+initial segment and one period. For $r\ge P_B/P_K$ the score change
+per period is nonpositive by Theorem~\ref{th:tree}. A rise starting
+before the cycle can end in its first copy. One starting in the cycle
+can be shifted into the first copy, and complete periods inside it
+can be removed without loss. Thus scanning the initial segment and
+two copies with a running minimum gives the exact cap.
+
+\subsection{Equal nominal shares with unequal actual rates}
+Take two sibling groups of cgroup v2 weights 4750 and 9500.
+The lighter group contains $K$ alone. The heavier contains $B$ and
+$B'$ at the same nice-0 weight as $K$. The root weights are exactly
+in ratio $1:2$ before and after conversion by
+\code{sched\_weight\_from\_cgroup} \cite{hdr}. Each leaf therefore
+has nominal fraction $1/3$. If only this CPU contributes to each
+group's load, the total tracked load and local contribution cancel in
+\code{calc\_group\_shares}. The remaining load factor cancels as
+well, leaving the configured shares. We assume this single-CPU
+condition throughout.
+
+For a group without a precomputed reciprocal the kernel uses
+$z=\floor{(2^{32}-1)/w}$ for these weights. The identity shortcut
+still applies to $w=1024$. Substitution gives
+\[
+\begin{array}{c|r|r|r}
+ &\text{configured weight}&w&d(T)\text{ in ns}\\\hline
+ K\text{ group}&4750&48640&84210\\
+ B,B'\text{ group}&9500&97280&42104
+\end{array}
+\]
+Thus $a=84210$, $b=42104$ and $a-2b=2$. The root counts after
+$126314n$ ticks are $42104n,84210n$ by Theorem~\ref{th:pair}.
+The children of the heavier group get $42105n$ ticks each, independent
+of how ties were resolved. This proves part 2 of Theorem~\ref{th:main}.
+The same phenomenon occurs at weights $100,200$, where the advances
+are $4000000,1999999$. The first example gives a shorter return.
+
+\begin{proposition}\label{prop:sharp}
+Suppose the heavier group wins root ties and its two children
+alternate beginning with $B$. For either child $X$, the least
+multiplier is $42105/42104$ and the optimal cap at that multiplier
+is $2T=8$ ms.
+\end{proposition}
+\begin{proof}
+The multiplier follows from the counts or Theorem~\ref{th:tree}.
+Let $i,j$ count light and heavy root turns. Here $x=42104j-84210i$
+is even and $-84210<x\le42104$ because the heavy group wins ties.
+The scores in units $T/42104$ for the two children are
+\[
+ 42104\ceil{j/2}-42105i=x/2+21052(j\bmod 2),\qquad
+ 42104\floor{j/2}-42105i=x/2-21052(j\bmod 2).
+\]
+They lie in $[-42104,42104]$ and $[-63156,21052]$ respectively.
+Both widths are $84208$. At root turn counts $126312$ and $63155$
+the gap condition forces $(i,j)=(42104,84208)$ and $(21052,42103)$
+respectively. In each case the next three root turns all go to the
+heavy group. For the first starting point $B$ gets two turns and
+for the second $B'$ gets two, with no service to $K$ in either
+interval. This attains both bounds.
+\end{proof}
+The heavier group has shorter virtual deadline offset. For two
+equal children the queue preserves their order at renewed ties:
+the last runner either competes as current against the queued
+sibling or goes back into the tree after it. The C replay checks
+the order and both score ranges at every tick through ten blocks.
+
+More generally let the heavy group have $m$ equal children in a
+fixed cyclic order, with one leaf in the other group. For root
+advances $a,b$, put $g=\gcd(a,b)$ and suppose the root tie winner
+is fixed. At multiplier $a/(mb)$ the exact cap if
+$\gcd(a/g,m)=1$ is
+\begin{equation}\label{eq:m}
+ T\left(\frac{a+b-g}{mb}+\frac{m-1}{m}\right).
+\end{equation}
+Indeed the prefix score divided by $T$ is $x/(mb)$ plus the child's
+count minus $j/m$. The second term, a function of $j\bmod m$, has
+width $(m-1)/m$ for each fixed position. After every root period the
+gap returns and $j$ advances by $a/g$, so every gap occurs with every
+residue. The two widths add and the extrema recur in either order.
+Without coprimality the expression is still an upper bound. Enumerating
+$m/\gcd(a/g,m)$ root periods gives the exact range in that case.
+
+\section{Independent checks and live observations}
+\subsection{What is verified}
+The repository \cite{repo} provides three distinct checks.
+\begin{enumerate}
+\item Lean 4 verifies the two-entity tag bound, balanced counts,
+divergence, interval inequality, concrete conversions and hierarchical
+counts. A separate root recurrence proves Proposition~\ref{prop:sharp}
+at integer endpoints. The migration file checks deadline and lag
+arithmetic, placement, sparse and periodic growth, existence of abstract
+periods, and the alternating visit inequality with attaining counts.
+It also checks the arithmetic of the unequal-capacity example.
+The selection of the event sequence, the connection to kernel C,
+the general tree proof, the residue formulas and continuous
+interpolation are mathematical arguments in this paper.
+\item A userspace driver compiles selected, hash-checked functions
+from v6.18.64. It exercises the kernel red-black tree, tag updates,
+eligibility, placement, preemption, fair ticks, selection and group
+calculations. The adapter supplies clock readings, runqueue links and
+a dispatch loop. It models the effect of an affinity save and restore,
+a stopper taking a running task off CPU, and a non-sleep transfer
+using entity calls. The core locking paths, stopper timing, load
+balancer, full load tracking and background activity are outside the
+replay. Group loads are held static. No kernel modification is needed.
+\item Python checks the output using integer arithmetic independently
+of the C execution. The replay covers nine phase pairs, 10,000 periods
+each, a sparse variant at each pair, 10,000 aligned visits, four
+group runs, two full flat return blocks and all nice levels. A separate
+enumeration for $1\le a,b\le32$ and both fixed tie choices checks
+8,192 instances of \eqref{eq:stair} and 73,728 child bounds for
+$1\le m\le8$, including 53,388 coprime equalities. These
+tests can expose a discrepancy between the rules used here and the
+extracted functions. They cannot certify full-kernel equivalence.
+\end{enumerate}
+
+\subsection{Live experiment}
+On one x86-64 Linux 6.18.64 environment we ran two CPU-bound
+nice-0 children. A third process on a separate logical CPU read
+\code{/proc} scheduling counters \cite{stats} and changed only
+the second child's affinity, alternating between the home CPU and
+a second CPU. We used no phase synchronization. Shared controls
+stayed together and separate controls stayed apart. Across the
+48 records, reported migration counts matched the requests, the
+weight, policy and slice checks passed, and voluntary context switch
+counts did not increase during measurement. Table~\ref{tab:live}
+reports every condition.
+\begin{table}[ht]
+\caption{Measured $A_B-A_K$ in ms. Each row contains six runs.
+The last column counts positive differences.}
+\label{tab:live}
+\centering
+\begin{tabular}{llrrrr}
+\toprule
+Duration & Affinity & Minimum & Median & Maximum & Positive\\
+\midrule
+2 s & Shared & $-4.9$ & $-0.4$ & $2.8$ & 3\\
+    & Separate & $-3.8$ & $6.3$ & $37.8$ & 4\\
+    & 3 ms & $36.4$ & $252.4$ & $330.9$ & 6\\
+    & 6 ms & $16.9$ & $137.3$ & $198.7$ & 6\\
+    & 12 ms & $-91.8$ & $-39.6$ & $1.4$ & 1\\
+    & 31 ms & $-15.6$ & $-4.2$ & $22.4$ & 3\\
+\midrule
+8 s & Shared & $-3.7$ & $0.9$ & $6.8$ & 3\\
+    & 3 ms & $48.0$ & $575.5$ & $2174.4$ & 6\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The follow-up used different CPU pairs, alternating directions and
+order of control and moving runs. We selected 3 ms after seeing the
+short trials. The six long moving trials each made 2,666 requests.
+Their median gaps at two, four, six and eight seconds were 173.5,
+342.0, 411.5 and 575.5 ms. The longest joint read window in this
+condition was 1.873 ms. These counters need not reflect the latest
+unaccounted fragment. No attempt was made to isolate interrupt time,
+background load, topology, host scheduling or the cost of affinity
+changes. The reversal at 12 ms cautions against predicting a universal
+direction. These data document a finite effect under deliberately
+frequent moves. They neither establish its cause nor test the much
+smaller long-term rounding drift.
+
+\section{Prior work and limits on priority}
+Proportional service, eligibility and deviation from fluid sharing
+are classical \cite{pg,wf,rtss}. The nominal pairwise inequality is
+a natural input to the conditional comparisons in \cite{companion}.
+Changing population, unused requests and Linux integer accounting
+give different mathematical questions. In particular the ideal
+model of \cite{rtss} does not contain Linux's per-CPU placement or
+its reciprocal tables.
+
+Chandra et al.\ \cite{sfs} studied infeasible shares on multiprocessors.
+Caprita et al.\ \cite{gr} proved fairness results for another
+proportional scheduler. Lozi et al.\ \cite{lozi} examined Linux
+load-balancing failures. Kim, Choi and Huh \cite{gvts} studied CFS
+fairness across local queues for threads and groups and proposed
+global virtual time. The general risk of comparing separate queues
+is consequently well established. The shared and separate phases
+of Proposition~\ref{prop:strict} have feasible, identical rates,
+with the population held fixed at two throughout.
+
+Kernel discussions are particularly close. Wangtao \cite{wang}
+analyzed disruption of virtual time by join and leave operations.
+Guittot \cite{vg} explicitly described loss of the first entrant's
+lag on an idle CPU in a wakeup scenario. We rely on this known
+placement behavior. Our construction uses a continuously runnable
+migrant, a strict return comparison and a translated state that
+can repeat indefinitely. Fixed-point approximation itself is
+standard. The quantitative issue is whether its signed error
+cancels over complete returns.
+
+We checked scheduler literature, Linux documentation, the pinned
+sources and mailing-list discussions for migration, lag preservation,
+rounding and group fairness through December 21, 2026. We found
+no earlier derivation of these particular periodic witnesses or the
+sharp constants for this implementation model. The search cannot
+establish priority. No formal kernel guarantee, scheduler security
+property or starvation claim is inferred. The open implementation
+question is which sustained rates occur under ordinary uncontrolled
+placement and clocks.
+
+\begin{thebibliography}{20}
+\bibitem{pg} A. K. Parekh and R. G. Gallager,
+\href{https://doi.org/10.1109/90.234856}{\emph{A generalized processor sharing approach to flow control in integrated services networks: the single-node case}},
+IEEE/ACM Trans. Networking \textbf{1} (1993), 344--357.
+\bibitem{wf} J. C. R. Bennett and H. Zhang,
+\emph{WF$^2$Q: Worst-case fair weighted fair queueing}, IEEE INFOCOM, 1996, 120--128.
+\bibitem{rtss} I. Stoica, H. Abdel-Wahab, K. Jeffay, S. K. Baruah,
+J. E. Gehrke and C. G. Plaxton,
+\href{https://doi.org/10.1109/REAL.1996.563725}{\emph{A proportional share resource allocation algorithm for real-time, time-shared systems}},
+IEEE RTSS, 1996, 288--299.
+\bibitem{sfs} A. Chandra, M. Adler, P. Goyal and P. Shenoy,
+\href{https://www.usenix.org/conference/osdi-2000/presentation/surplus-fair-scheduling-proportional-share-cpu-scheduling-algorith}{\emph{Surplus fair scheduling: A proportional-share CPU scheduling algorithm for symmetric multiprocessors}},
+OSDI, 2000.
+\bibitem{gr} B. Caprita, W. C. Chan, J. Nieh, C. Stein and H. Zheng,
+\href{https://www.usenix.org/conference/2005-usenix-annual-technical-conference/group-ratio-round-robin-o1-proportional-share}{\emph{Group ratio round-robin: O(1) proportional share scheduling for uniprocessor and multiprocessor systems}},
+USENIX Annual Technical Conference, 2005.
+\bibitem{lozi} J.-P. Lozi et al.,
+\href{https://people.ece.ubc.ca/~sasha/papers/eurosys16-final29.pdf}{\emph{The Linux scheduler: A decade of wasted cores}},
+EuroSys, 2016.
+\bibitem{gvts} C. Kim, S. Choi and J. Huh,
+\href{https://ieeexplore.ieee.org/document/8400397}{\emph{GVTS: Global virtual time fair scheduling to support strict fairness on many cores}},
+IEEE Trans. Parallel Distrib. Syst. \textbf{30} (2019), 79--92.
+\bibitem{wang} Wangtao,
+\href{https://lkml.iu.edu/hypermail/linux/kernel/2512.2/06503.html}{\emph{[PATCH v5] sched/fair: Add fair placement lag}}, LKML, December 22, 2025.
+\bibitem{vg} V. Guittot,
+\href{https://lkml.iu.edu/2612.1/10875.html}{\emph{[PATCH 05/20 v4] sched/eevdf: Reset lag when waking up on idle cpu}}, LKML, December 11, 2026.
+\bibitem{docs} Linux kernel contributors,
+\href{https://docs.kernel.org/scheduler/sched-eevdf.html}{\emph{EEVDF scheduler}}.
+\bibitem{cg} Linux kernel contributors,
+\href{https://docs.kernel.org/admin-guide/cgroup-v2.html}{\emph{Control group v2}}, weights and CPU controller.
+\bibitem{stats} Linux kernel contributors,
+\href{https://docs.kernel.org/scheduler/sched-stats.html}{\emph{Scheduler statistics}}, per-process counters.
+\bibitem{fair} Linux stable v6.18.64,
+\href{https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/fair.c}{\emph{kernel/sched/fair.c}},
+especially lines 228--296, 714--820, 967--1094, 1127--1150,
+1294--1341, 4097--4150, 5315--5493, 5561--5682, 8981--9232 and 13608--13625.
+\bibitem{core} Linux stable v6.18.64,
+\href{https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/core.c}{\emph{kernel/sched/core.c}},
+lines 2480--2505, 2736--2755 and 10331--10358.
+\bibitem{feat} Linux stable v6.18.64,
+\href{https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/features.h}{\emph{kernel/sched/features.h}}, lines 1--67.
+\bibitem{hdr} Linux stable v6.18.64,
+\href{https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/sched.h}{\emph{kernel/sched/sched.h}},
+lines 148--157 and 259--262.
+\bibitem{companion}
+\href{https://github.com/vltanh/lean4-linux-eevdf/blob/main/docs/paper/dynamic_eevdf.pdf}{\emph{Two fairness bounds for changing workloads in Linux EEVDF}},
+companion manuscript, 2026.
+\bibitem{repo}
+\href{https://github.com/vltanh/lean4-linux-eevdf}{\emph{Lean proofs, Linux replay and measurements}},
+project repository. See the two proof files and the programs in \code{linux/pairwise/}.
+\end{thebibliography}
+\end{document}

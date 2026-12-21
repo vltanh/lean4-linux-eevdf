@@ -1,6 +1,10 @@
 name = "eevdf"
 version = "0.1.0"
-defaultTargets = ["EEVDF"]
+defaultTargets = ["EEVDF", "Palomar"]
 
 [[lean_lib]]
 name = "EEVDF"
+
+[[lean_lib]]
+name = "Palomar"
+roots = ["Palomar.Challenge", "Palomar.Solution"]

@@ -1,6 +1,6 @@
 # Fairness when tasks sleep and wake
 
-[AMS paper](../../paper/dynamic_eevdf.pdf) · [LaTeX](../../paper/dynamic_eevdf.tex) · [Pair and runnable bounds](../../EEVDF/Dynamic.lean) · [GPS and mean bounds](../../EEVDF/Fluid.lean)
+[AMS paper](../../docs/paper/dynamic_eevdf.pdf) · [LaTeX](../../docs/paper/dynamic_eevdf.tex) · [Pair and runnable bounds](../../EEVDF/Dynamic.lean) · [GPS and mean bounds](../../EEVDF/Fluid.lean)
 
 The references answer different questions. One keeps the actual runnable sets fixed. The other gives an independent generalized processor sharing (GPS) server the same work arrivals and lets it decide when each queue empties.
 
@@ -14,7 +14,7 @@ Sharpness for arbitrary populations refers to the schedules satisfying the servi
 
 ## Reproduce
 
-From the repository root use Lean 4.19.0, Python 3.10 or later, a 64-bit Linux host and a GNU C11 compiler. Either download the eight digest-checked source files automatically or use an existing source tree.
+From the repository root use Lean 4.37.1, Python 3.10 or later, a 64-bit Linux host and a GNU C11 compiler. Either download the digest-checked source files automatically or use an existing source tree.
 
 ```sh
 sh linux/dynamic/check.sh
@@ -22,14 +22,14 @@ sh linux/dynamic/check.sh
 sh linux/dynamic/check.sh --source /absolute/path/to/linux-6.18.64
 ```
 
-The check does not start new live trials. It verifies the axiom audit, compiled-source replay, exact rational comparisons and archived counter summaries. The [shared build script](../replay/build.py) and [digest list](../replay/sources.sha256) pin the Linux tag. The dynamic adapter in [extra.h](extra.h) supplies flags, a single leaf and the bookkeeping hooks for the additional unmodified functions in fair.c. The C driver supplies clock readings, blocks and wakes. It performs immediate rescheduling on a pending request. Use the short README in the parent directory for the limits of the adapter.
+The check does not start new live trials. It verifies the axiom audit, compiled-source replay, exact rational comparisons and archived counter summaries. The [shared build script](../replay/build.py) and [digest list](../replay/sources.sha256) pin the Linux tag. The dynamic adapter in [extra.h](extra.h) supplies flags, a single leaf and the bookkeeping hooks for the additional unmodified functions in fair.c. The C driver supplies clock readings, blocks and wakes. It performs immediate rescheduling on a pending request. The [replay guide](../README.md) describes the limits of the adapter.
 
 | Program | What it checks |
 |---|---|
-| [verify.py](verify.py) with [run.c](run.c) | Three equality phases and nine strict cases, each for 10,000 periods. Three additional traces approach the two-job GPS bound. |
-| [linear.py](linear.py) | 1,200 rational serial schedules, their maximum pairwise rises over all intervals and their matching upper certificates. |
-| [gps.py](gps.py) | Builds fractional schedules and work releases, then independently simulates the GPS backlog and checks interval inequalities. All five runs reach 999/1000 of the supremum. |
-| [stats.py](stats.py) | Recomputes the diagnostic for all 65 live runs from archived process counters. |
+| [verify.py](verify.py) with [run.c](run.c) | Equality and strict phases over 10,000 periods, plus traces approaching the two-job GPS bound. |
+| [linear.py](linear.py) | Rational serial schedules, their maximum pairwise rises over all intervals and their matching upper certificates. |
+| [gps.py](gps.py) | Builds fractional schedules and work releases, then independently simulates the GPS backlog and checks interval inequalities. The examples reach 999/1000 of the supremum. |
+| [stats.py](stats.py) | Recomputes the diagnostic for the live runs from archived process counters. |
 
 In [replay.csv](replay.csv) modes 1 and 2 give twice the runnable deficit. Mode 3 gives twice the GPS deficit. The third mode uses the fourth column for the first job size. In the first mode the replay includes an initial phase of K alone and ends at the last tick. The proof also evaluates the interval starting at the first wake. All times in this CSV are nanoseconds.
 
@@ -45,11 +45,6 @@ python3 linux/dynamic/live.py fresh-pilot.json pilot
 python3 linux/dynamic/live.py fresh-periodic.json periodic
 ```
 
-The 24 relative-sleep trials are in [counters.json](counters.json), the exploratory sweep in [pilot.json](pilot.json) and the 24 periodic trials in [periodic.json](periodic.json). The first two predate the added periodic mode. Each record stores K first and B second, with start and end scheduling fields, then before and after triples of charged time, runqueue wait time and times run. Elapsed and counter times are in ns. The pause field is in microseconds and represents the period in periodic mode. The signal (B charged time − B wait time)/2 is a diagnostic. It does not directly measure either the kernel's internal lag or the GPS discrepancy.
+The relative-sleep trials are in [counters.json](counters.json), the exploratory sweep in [pilot.json](pilot.json) and the periodic trials in [periodic.json](periodic.json). Each record stores K first and B second, with start and end scheduling fields, then before and after triples of charged time, runqueue wait time and times run. Elapsed and counter times are in ns. The pause field is in microseconds and represents the period in periodic mode. The signal (B charged time − B wait time)/2 is a diagnostic. It does not directly measure either the kernel's internal lag or the GPS discrepancy.
 
-To typeset the paper with AMS, TikZ and booktabs installed, run the following.
-
-```sh
-cd paper
-for pass in 1 2 3; do pdflatex -halt-on-error -interaction=nonstopmode dynamic_eevdf.tex; done
-```
+See the [typesetting instructions](../../docs/verification.md#manuscripts).

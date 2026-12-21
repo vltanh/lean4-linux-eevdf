@@ -1,0 +1,223 @@
+version: "v0.4"
+
+project:
+  name: Fairness in EEVDF and Linux
+  description: >-
+    In integer scheduling models, a peer can receive persistently more CPU
+    service than an equally weighted target. The least peer-to-target ratios
+    admitting a constant additive bound are 3/2 for alternating visits,
+    7/6 for the stationary splits, 23/20 for complete directed cycles and
+    42105/42104 for the specified group tree. The tree allowance is exactly
+    two ticks. For a sleeping peer, observed runnable shares can diverge
+    from equal period service.
+
+    With 32 nice +19 peers and a nice-0 target, the full-tick model attains
+    every integer raw lag from 25761702 through 27038297 ns at round ends
+    in every block of 2000000 rounds after startup. Under the separate
+    actual-use request rule, a single early completion with arbitrarily small
+    relative error forces unbounded lag and lateness for a unit requester.
+  authors:
+    - The-Anh Vu-Le
+  responsible_maintainers:
+    - name: The-Anh Vu-Le
+      github: vltanh
+  license: Apache-2.0
+
+classification:
+  arxiv: [cs.OS, cs.PF]
+  msc2020: ["68M20", "90B35", "68Q60"]
+
+sources:
+  - title: Fairness in EEVDF and Linux. Service bounds and counterexamples
+    type: manuscript
+    authors: [The-Anh Vu-Le]
+    location: docs/paper/eevdf_fairness.pdf
+    relationship: formalizes
+    note: >-
+      The overview supplies the common ratio test. Parts A through E specify
+      the scheduling assumptions, reductions and separate experimental checks.
+  - title: A proportional share resource allocation algorithm for real-time, time-shared systems
+    type: article
+    authors: [Ion Stoica, Hussein Abdel-Wahab, Kevin Jeffay, Sanjoy K. Baruah, Johannes E. Gehrke, C. Greg Plaxton]
+    location: https://doi.org/10.1109/REAL.1996.563725
+    relationship: background
+    note: >-
+      Equation (12) advances eligibility by actual use. The counterexample
+      concerns the individual guarantees in Section 6 with fixed membership.
+  - title: A proportional share resource allocation algorithm for real-time, time-shared systems (extended version)
+    type: technical report
+    authors: [Ion Stoica, Hussein Abdel-Wahab, Kevin Jeffay, Sanjoy K. Baruah, Johannes E. Gehrke, C. Greg Plaxton]
+    location: https://www.cs.cmu.edu/~istoica/tr.ps.gz
+    relationship: background
+    note: Page 22, Theorem 1, Case 1, items 2 and 4 use the current deadline partition.
+  - title: EEVDF proportional share resource allocation revisited
+    type: conference paper
+    authors: [Steve Goddard, Jian Tang]
+    location: https://www.researchgate.net/publication/228727930_EEVDF_proportional_share_resource_allocation_revisited
+    relationship: background
+    note: Section 4 discusses deadline updates when shares change.
+  - title: Linux stable v6.18.64 fair scheduler
+    type: software
+    location: https://github.com/gregkh/linux/tree/v6.18.64/kernel/sched
+    relationship: background
+    note: The replay scripts verify source digests and exercise selected scheduler functions.
+  - title: Global virtual time fair scheduling to support strict fairness on many cores
+    type: article
+    authors: [Changdae Kim, Seungbeom Choi, Jaehyuk Huh]
+    location: https://doi.org/10.1109/TPDS.2018.2851515
+    relationship: background
+    note: Distributed CFS runqueues can give unequal service across CPUs.
+
+status:
+  scope: >-
+    The compared results concern finite integer prefixes. They include the
+    service thresholds and extremal witnesses, a fork and balance model,
+    the equal-pair deficit, the round-end spectrum for both initial deadline
+    rules and a forced trace of the actual-use scheduler. Further library
+    theorems cover placement, weighted interval and peak inequalities, cutoff
+    potentials, request history and population bounds. Continuous-time
+    reductions, general sharpness constructions and the C replays are outside
+    the comparison. The proofs use no external scheduling theorems.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+
+automation:
+  methods:
+    - method: agent
+      framework: Codex
+      models: ["GPT-6"]
+      tool_setup: >-
+        Lean 4.37.1 and Std, Lake Comparator, axiom inspection, integer and
+        rational checks, Linux userspace replays and archived counter analysis.
+        Packaging and review follow formalize-math-paper 4.8.1.
+      cost:
+        wall_time: not tracked across the original development
+        spend_usd: not tracked
+        hardware: local Linux machine
+      prompting_notes: Preserve the mathematical statements and distinguish model results from measurements.
+  spend_usd: not tracked
+  notes: See docs/CREDITS.md for provenance and the limits of the development record.
+
+fidelity:
+  divergences: >-
+    The multiplier p/q is interpreted for positive q. The comparison keeps
+    the integer inequality for q = 0. Endpoint prefixes may come from
+    different runs. The visit pattern is an input. Stationary service ranges
+    over the local error inequalities. Directed cycles allow all integer
+    phases in the rectangle, whose extremal pair satisfies the evenness
+    restriction for placement. The equal-pair theorem gives the service
+    counts used by the fluid interpretation. The spectrum uses a common
+    starting tag and full charges. The refund proof uses integer parameters
+    that enforce any prescribed error tolerance. No refinement of Linux C,
+    live execution or general real-time scheduling semantics is asserted.
+
+review:
+  status: agent-reviewed
+  reviewers:
+    - Automated review of the scheduling models, theorem statements and proof scope
+  notes: The statement comparison and literature checks are described in docs/CREDITS.md.
+
+alignment:
+  namespace: EEVDFClaim
+  statements:
+    - source: "Overview, Theorem 1"
+      lean: EEVDFClaim.threshold
+      module: Palomar.Solution
+      status: proved
+      note: Exact blocks and a uniform bound determine the admissible multipliers.
+    - source: "Part A, Theorem 1.1 and overview §2"
+      lean: EEVDFClaim.mobile
+      module: Palomar.Solution
+      status: proved
+      note: Alternating visits give the ratio 3/2 for either resident.
+    - source: "Part A, Proposition 3.2"
+      lean: EEVDFClaim.queueSplit
+      module: Palomar.Solution
+      status: proved
+      note: The model reaches the stated splits and preserves them for every allowed load reading.
+    - source: "Overview §2, stationary queues"
+      lean: EEVDFClaim.fixedQueues
+      module: Palomar.Solution
+      status: proved
+      note: Local error bounds with a common busy time give the threshold 7/6.
+    - source: "Part B §2, directed migration"
+      lean: EEVDFClaim.forcedMoves
+      module: Palomar.Solution
+      status: proved
+      note: Complete cycles, including equal inserted turns, give 23/20.
+    - source: "Part B §2, vanishing frequency"
+      lean: EEVDFClaim.sparse
+      module: Palomar.Solution
+      status: proved
+      note: A quadratic horizon supports a difference linear in the cycle count.
+    - source: "Part B, Theorem 3.1"
+      lean: EEVDFClaim.flat
+      module: Palomar.Solution
+      status: proved
+      note: The threshold for positive advances a and d is a/d.
+    - source: "Part B, Proposition 4.2 and overview §3"
+      lean: EEVDFClaim.tree
+      module: Palomar.Solution
+      status: proved
+      note: Either alternating child has threshold 42105/42104.
+    - source: "Part B, Proposition 4.2"
+      lean: EEVDFClaim.treeAllowance
+      module: Palomar.Solution
+      status: proved
+      note: The scaled upper bound is attained by a gain of two ticks with no singleton service.
+    - source: "Overview §3, service ratios"
+      lean: EEVDFClaim.equalShareFails
+      module: Palomar.Solution
+      status: proved
+      note: Equal service has no additive cap in the specified unequal families.
+    - source: "Part C, Theorem 2.1"
+      lean: EEVDFClaim.quarter
+      module: Palomar.Solution
+      status: proved
+      note: The signed runnable deficit is at most (H + Q - 2j)/4.
+    - source: "Part C, Theorem 2.1, equality case"
+      lean: EEVDFClaim.sharp
+      module: Palomar.Solution
+      status: proved
+      note: Alternating grants attain the bound with j equal to zero.
+    - source: "Overview §4, periodic jobs"
+      lean: EEVDFClaim.twoReferences
+      module: Palomar.Solution
+      status: proved
+      note: Equal period service coexists with a doubled runnable deficit of nQ.
+    - source: "Part D, Theorem 3.1"
+      lean: EEVDFClaim.tick180
+      module: Palomar.Solution
+      status: proved
+      note: Tick 180 is reachable and the raw lag is 26212765 ns for every tie resolution.
+    - source: "Part D, Theorem 3.2"
+      lean: EEVDFClaim.roundRange
+      module: Palomar.Solution
+      status: proved
+      note: These are precisely the integer lags attained in any post-startup block.
+    - source: "Part D, Theorem 3.2"
+      lean: EEVDFClaim.spectrum
+      module: Palomar.Solution
+      status: proved
+      note: Each required lag occurs at a round index independent of the tie choices.
+    - source: "Part E §3, prescribed requests"
+      lean: EEVDFClaim.wellFormed
+      module: Palomar.Solution
+      status: proved
+      note: Only the first request of B can return service.
+    - source: "Part E §2, actual-use recurrence"
+      lean: EEVDFClaim.recurrence
+      module: Palomar.Solution
+      status: proved
+      note: Tags persist until completion and renew at the actual endpoint.
+    - source: "Part E §3, example with m = h = 6"
+      lean: EEVDFClaim.deadlineCrossing
+      module: Palomar.Solution
+      status: proved
+      note: The winning peer renews from tag 14 to 2 and stays below tag 8 through time 26.
+    - source: "Part E, Theorem 3.1 and the vanishing relative error family"
+      lean: EEVDFClaim.refund
+      module: Palomar.Solution
+      status: proved
+      note: A strict prefix witnesses simultaneous lag and lateness at arbitrary relative accuracy.

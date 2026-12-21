@@ -1,0 +1,38 @@
+name: Lean Action CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: true
+      - name: Check the model definitions, statements, theorem index and axioms
+        run: python3 scripts/check_sync.py
+      - name: Check the independent statements
+        run: lake env lake comparator --config=Palomar/comparator.json
+      - name: Replay the scheduler and check archived measurements
+        if: github.event_name == 'workflow_dispatch'
+        run: sh scripts/check.sh
+  paper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the paper
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends texlive-latex-recommended texlive-fonts-recommended texlive-latex-extra texlive-pictures lmodern
+          python3 -m venv .lake/paper-venv
+          . .lake/paper-venv/bin/activate
+          python3 -m pip install PyMuPDF==1.26.6
+          sh scripts/paper.sh

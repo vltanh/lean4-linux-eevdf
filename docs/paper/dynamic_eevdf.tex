@@ -1,0 +1,758 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage[letterpaper,margin=1.12in,headheight=14pt]{geometry}
+\usepackage{amssymb,booktabs,tikz}
+\definecolor{ink}{RGB}{6,84,112}
+\definecolor{warm}{RGB}{160,63,20}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=ink,urlcolor=ink,
+pdftitle={Two fairness bounds for changing workloads in Linux EEVDF}]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\pos}[1]{\left(#1\right)_+}
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\begin{document}
+\title[Two fairness bounds for changing workloads]{Two fairness bounds for changing workloads\\ in Linux EEVDF}
+\date{December 21, 2026}
+\subjclass[2020]{Primary 68M20. Secondary 90B35, 68Q60}
+\keywords{EEVDF, Linux, generalized processor sharing, service discrepancy, busy periods}
+\begin{abstract}
+How far behind can a program fall when its competitors sleep and wake? The answer depends on what we give the ideal scheduler.
+With two equal tasks and a bound $Q$ on a peer's grant, the shortfall
+computed from the observed runnable sets can grow as fast as one quarter
+of total CPU time. A replay of Linux 6.18.64 reaches this rate.
+Give the two schedulers identical work arrivals instead, and the
+shortfall stays within $Q$ under symmetric grant and immediate
+rescheduling assumptions. With $Q=4$ ms the replay reaches
+$3.999998$ ms. We give sharp formulas for both comparisons with
+arbitrary arrivals, finitely many tasks, changing weights, and specified
+pairwise service bounds. Their sharpness concerns the information in
+these bounds. We state separately what follows from Linux dispatch,
+placement, and accounting, and what the live measurements establish.
+\end{abstract}
+\maketitle
+
+\section{What should remain fixed?}
+Suppose one task $K$ always has work. Another task receives 4 ms of
+work every 8 ms. If it runs immediately, it can finish each job in 4 ms
+and sleep for 4 ms. The two tasks then receive exactly the same total
+service. How much did $K$ deserve?
+
+If the reference uses the runnable tasks seen in that execution,
+$K$ deserves half the first 4 ms and all the next 4 ms. It falls
+2 ms behind each period. If the reference receives the same jobs and
+divides capacity equally while they remain unfinished, the job takes
+8 ms there. Both tasks receive 4 ms and the discrepancy vanishes at
+each period boundary. The two comparisons already disagree on one CPU,
+with equal weights and no new processes.
+
+In this paper \emph{runnable} means able to use service now. Linux may
+retain a blocked entity for accounting. We distinguish the actual set,
+the accounting set and the set busy in an independent fluid reference.
+These sets can all differ. Section~\ref{sec:two} proves sharp bounds
+for a closed pair. Sections~\ref{sec:linux} and~\ref{sec:observed}
+give the scheduler paths and evidence. Sections~\ref{sec:linear}
+and~\ref{sec:fluid} solve the comparison problem for arbitrary finite
+weighted populations given pairwise information. Section~\ref{sec:bridge}
+explains how to obtain that information and separately bounds raw lag.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.19cm,y=.57cm,font=\small]
+\foreach \x in {0,4,8}{
+ \draw[black!27] (\x,0)--(\x,5.3);
+ \node[below] at (\x,0) {\x};
+}
+\foreach \y/\name/\split in {4/Execution/4,2.4/Runnable share/2,.8/Fluid share/4}{
+ \node[anchor=east] at (-.14,\y) {\name};
+}
+\fill[ink] (0,3.5) rectangle (4,4.5);
+\fill[warm] (4,3.5) rectangle (8,4.5);
+\fill[ink] (0,2.4) rectangle (4,2.9);
+\fill[warm] (0,1.9) rectangle (4,2.4);
+\fill[warm] (4,1.9) rectangle (8,2.9);
+\fill[ink] (0,.8) rectangle (8,1.3);
+\fill[warm] (0,.3) rectangle (8,.8);
+\node[white] at (2,4) {Peer};
+\node[white] at (6,4) {Task $K$};
+\foreach \y/\v in {4/4,2.4/6,.8/4}
+ \node[right] at (8.04,\y) {$K$ gets \v\ ms};
+\node[below] at (4,-.72) {CPU time since release (ms)};
+\end{tikzpicture}
+\caption{One job, two references. Bar height represents service rate.
+The peer finishes earlier in the execution than in the fluid reference.}
+\end{figure}
+
+\paragraph{Setting.}
+Use total CPU time charged to the studied tasks as the time axis.
+There is one work-conserving server. We exclude unrelated classes and
+time lost outside this server. Write $A_i(t)$ for service through $t$,
+$A_i(s,t)=A_i(t)-A_i(s)$, and $w_i>0$ for weight. Use subscript 0 for
+$K$. Let $r_i=w_i/w_0$ for peers $1,\ldots,m$ and
+$U=1+\sum_i r_i$. The horizon $H$ is arbitrary. The roster includes
+tasks that are inactive for part or all of the interval. Work arrivals
+are exogenous for the fluid comparison, and unfinished work is never
+discarded. We use finite event traces with continuous service curves.
+The statements apply to every finite prefix under their hypotheses.
+
+We first take $K$ continuously busy and weights fixed.
+Let $\mathcal A(t)$ be the peers runnable in the execution. Define
+\begin{equation}\label{eq:refs}
+ D_R(t)=\int_0^t\frac{du}{1+\sum_{i\in\mathcal A(u)}r_i}-A_0(t),
+ \qquad D_G(t)=G_0(t)-A_0(t),
+\end{equation}
+where $G$ denotes generalized processor sharing (GPS) on the same work
+arrivals, with its own queues. Both start with the same unfinished
+work, with $K$ backlogged in both for now. Section~\ref{sec:changing}
+allows both assumptions on $K$ and weights to be relaxed. Positive values mean a shortfall
+for $K$. The first comparison also applies to programs whose subsequent
+sleep times depend on their own execution. For the second we must
+specify a common input trace.
+
+\section{An equal pair under arbitrary sleep and wake}\label{sec:two}
+
+Use two ordinary nice-0 tasks in one fair scheduling leaf. Assume no
+migration, reweighting, throttling, forced removal, buddy selection or
+competing hierarchy. Task $K$ stays runnable and $B$ may block.
+Both virtual runtimes advance one nanosecond per nanosecond of charged
+service. Work in ordinary signed difference ranges. A peer grant starts
+when $B$ is selected as eligible. It includes continuation up to a
+fresh selection or block. A timer tick need not end a grant. The bound
+$Q_B$ is on charged service in such a grant. The nominal slice does
+not by itself impose this bound.
+
+\begin{theorem}\label{th:quarter}
+Start with equal coordinates or with $B$ absent and zero credit. Write
+$k=A_0(H)$, $b=A_B(H)$, and let $j$ be service to $K$ while $B$ is
+runnable. Under ordinary sleep and wake placement with delayed dequeue,
+\[
+ D_R(H)=\frac{b-j}{2}
+ \ \le\ \min\left\{\frac H2,\frac{H+Q_B-2j}{4}\right\}.
+\]
+The coefficient $1/4$ and additive allowance $Q_B/4$ for the bound
+independent of $j$ are both attained on the source path of
+Section~\ref{sec:linux}.
+\end{theorem}
+\begin{proof}
+Translate the initial $K$ coordinate to zero. The peer coordinate $v$
+never moves backwards on ordinary placement. Indeed, at eligible
+removal, with $K$ at coordinate $u$, saved virtual credit $g$ satisfies
+\[
+ 0\le g\le \lfloor(u+v)/2\rfloor-v.
+\]
+At wake the other task has coordinate $u'\ge u$ and the placement is
+$u'-2g\in[v,u']$. An ineligible sleeping task remains attached.
+A wake keeps its coordinate or clears positive credit by placing it
+at the other task's accounted coordinate, which can only advance it.
+On completed delayed removal eligibility and the zeroing rule give
+zero saved credit. A later wake again moves it forward or leaves it
+unchanged. These cases use \code{entity\_lag}, \code{place\_entity},
+\code{requeue\_delayed\_entity} and \code{finish\_delayed\_dequeue\_entity}
+in \cite{fair,features}.
+
+At a peer grant, eligibility implies $v\le u$. Its end therefore
+satisfies $v\le u+Q_B$. Between grants $K$ advances and a placement
+that changes $v$ cannot take it above the current $K$ coordinate.
+Consequently $b\le v\le k+Q_B$. The integral in \eqref{eq:refs} gives
+$2D_R=b-j$ and $H=k+b$. Substitution proves the result.
+\end{proof}
+
+\begin{proposition}\label{prop:pairgps}
+Suppose also that the peer-minus-target coordinate difference $x$
+is bounded below by $-Q_K$ when attached. Store $x=-2g$ during
+ordinary absence and $x=0$ after completed delayed removal. Then
+\[
+ A_B(s,t)-A_0(s,t)\le Q_K+Q_B,\qquad
+ D_G(t)\le (Q_K+Q_B)/2 .
+\]
+\end{proposition}
+\begin{proof}
+At an eligible removal the change from $x$ to $-2g$ is nonnegative.
+At delayed removal the old $x$ is nonpositive. Delayed wake either
+retains $x$ or increases it toward zero. Use accounted service at the
+order of the updates, so that any subsequent charge of $K$ is included.
+While absent the stored difference is fixed. While attached it changes
+by peer service minus target service, apart from the stated upward
+changes. Therefore $A_B(s,t)-A_0(s,t)\le x(t)-x(s)\le Q_B+Q_K$.
+For a positive $D_G(t)=A_B(t)-G_B(t)$, take its last zero $s$.
+The peer is busy in GPS throughout $(s,t)$, since actual service
+exceeds the service it has received there. Thus GPS divides this
+interval equally. Twice the discrepancy is the service difference on
+that interval.
+\end{proof}
+
+\paragraph{When the lower bound on $x$ holds.}
+A sufficient condition is a cap $Q_K$ on service to $K$ starting at
+an eligible selection with the peer attached, and immediate
+reconsideration before further service if a wake makes $K$ ineligible.
+At each such selection $x\ge0$, so service can take it down at most to
+$-Q_K$. A wake from ordinary absence restores the stored difference.
+If $K$ can continue after a wake with negative $x$, this argument needs
+a separate allowance. For example with stored credit at most $L$,
+a bound $P$ from a fresh placement to reconsideration gives the floor
+$-\max(Q_K,2L+P)$, provided spans with an attached delayed peer still
+obey the selection cap. We make no universal identification of these
+constants with the tick.
+
+\section{Three paths through Linux 6.18.64}\label{sec:linux}
+Use the stable source \cite{fair,features}, a 250 Hz tick $T=4$ ms
+and the common default slice $R=2.8$ ms on a host with at least
+eight online CPUs. Fair high-resolution ticks are off. Use a clock
+charging the specified intervals, zero extra service on switches,
+and a pick at a requested reschedule. Values in this section are in
+milliseconds unless noted. The initial state has one running $K$
+with a full deadline. A peer initially absent has zero saved credit.
+A wake enqueues a normal task, and a sleep uses the ordinary blocking
+path. No new tasks are forked during the traces.
+
+\paragraph{Equality at one quarter.}
+Choose a phase $R<p<T$. The peer wakes at $p+2nT$ and blocks after
+receiving $T$ units. At the first wake $K$ consumes $p$, renews its
+deadline, and has exhausted its old protection. Both entities have
+runtime $p$ and deadline $p+R$. On a tie the queued peer wins because
+the current task replaces it only for a strictly earlier deadline.
+The peer gets $T-p<R$ at the tick and $p$ more before blocking.
+It is ahead and is retained as delayed. Task $K$ runs for $T-p$
+before its next tick and then $p$ until the next wake.
+
+On this delayed wake the last accounted $K$ position trails the
+peer, so requeue leaves the peer in place. Charging the remaining $p$
+brings $K$ exactly to parity and renews its deadline. Both deadlines
+again coincide and protection has expired. This repeats after translating
+both coordinates by $T$. The cycle also works if the pending charge
+is posted just before requeue, since the saved lag is then zero.
+From the first wake, $j=0$ and $D_R(2nT)=nT/2$. Just as the next
+peer grant finishes, $D_R((2n+1)T)=(n+1)T/2$. This gives equality
+including the additive term with $Q_B=T$. In GPS each $T$-sized job
+finishes at the next release. The target discrepancy is then zero.
+
+\paragraph{Strict decisions on an interval of parameters.}
+In epoch $n$ of length $3T$, wake at phase $p_n\in[1.6,2.6]$ and let
+the peer use $b_n\in[3.3,3.9]$. The parameters may vary independently.
+At wake the target's deadline is strictly earlier. It runs until $T$,
+when it is ahead and the peer is the unique eligible task. The peer
+blocks at $T+b_n$, ahead by $b_n-(T-p_n)>0$. The target is selected
+and receives $T-b_n<R$ by the second tick. The peer is still ahead
+since $2b_n>2T-p_n$. At the third tick the target has advanced beyond
+the peer and renewed its deadline. The delayed peer is selected and
+removed with zero credit. The target continues alone with a fresh
+deadline. This proves the induction, including the next strict wake.
+The contribution to $D_R$ per epoch is
+\[
+ \frac{b_n+p_n-T}{2}\ \in [0.45,1.25]\ {\rm ms}.
+\]
+The GPS job finishes within the epoch since $p_n+2b_n<3T$.
+In particular the separation survives both timing variation in the
+workload and completed delayed removals.
+
+\paragraph{Approaching the GPS bound.}
+For a different input, put both tasks at zero with full deadlines,
+inserting $K$ first. The first peer job has size $\epsilon$, an even
+number of nanoseconds, and the next arrives at $2T+p$ with size
+greater than $2T$. Take $0<\epsilon<p<T-R$.
+The first grant goes to $K$ until $T$. The peer then runs for
+$\epsilon$ and blocks while eligible, retaining $(T-\epsilon)/2$.
+At the next release its restored virtual runtime trails $K$ by
+$T-\epsilon$. It immediately preempts and receives $T-p$ before
+the tick at $3T$. Its deadline renews but it still trails by
+$p-\epsilon$, so it wins again and runs until $4T$. The two systems
+have completed the first job by the second release. On the last
+$2T-p$ interval the peer gets all service in the execution and half
+in GPS. Hence $D_G(4T)=T-p/2$. With $p=0.2$ and $\epsilon=0.1$
+the value is 3.9 ms. The integer replay with $p=4$ ns and
+$\epsilon=2$ ns gives $3999998$ ns. The latter is an arithmetic
+boundary check. It is not a physical timing measurement.
+
+\section{A sharp bound from ordered service differences}\label{sec:linear}
+For each peer suppose that, on all subintervals of the horizon,
+\begin{equation}\label{eq:cap}
+ A_i(s,t)-r_i A_0(s,t)\le c_i .
+\end{equation}
+This is one-sided, with a single persistent target. A peer may
+disappear, reappear, or be idle during an interval. For a given trace
+the least $c_i$ is the largest rise of $A_i-r_i A_0$ above its running
+minimum. A predictive bound requires independent control of $c_i$.
+In Sections~\ref{sec:linear} and~\ref{sec:fluid} we ask exactly what
+follows from this information alone. We allow arbitrary nonnegative
+arrivals, unequal positive weights and finitely many peers. Sharpness
+here refers to the class of schedules satisfying \eqref{eq:cap}.
+An extremal schedule need not be a Linux execution.
+
+Put $f_i=1/(1+r_i)$, $x_+=\max(0,x)$, and let $\lambda_*$ be the
+unique nonnegative solution of
+\[
+ \lambda_*=\sum_i r_i\pos{f_i-\lambda_*}.
+\]
+The left side increases strictly and the right side is continuous and
+nonincreasing. Sorting by $f_i$ reduces the equation to a linear
+equation on each interval between successive prices.
+
+\begin{theorem}\label{th:price}
+For $c_i>0$ the exact worst runnable-share shortfall at time $H$ is
+\begin{equation}\label{eq:price}
+ \max D_R(H)=\min_{\lambda\ge\lambda_*}
+   \left\{\lambda H+\sum_i c_i\pos{f_i-\lambda}\right\}.
+\end{equation}
+The upper bound needs only \eqref{eq:cap} from time zero and allows
+zero caps. For $m$ equal peers of the same weight as $K$, all with
+$c_i=c$, the answer simplifies to
+\[
+ \min\left\{\frac H2,\frac{m}{2(m+1)}(H+c)\right\}.
+\]
+\end{theorem}
+\begin{proof}
+While $i$ receives service the reference fraction of $K$ is at most
+$f_i$. While $K$ runs its deficit cannot increase. Set $p_i=(f_i-\lambda)_+$.
+Since $\sum r_i p_i\le\lambda$,
+\[
+ D_R(H)\le\sum_i f_i A_i(H)
+ \le\lambda\sum_i A_i(H)+\sum_i p_i(r_i A_0(H)+c_i)
+ \le\lambda H+\sum_i p_i c_i.
+\]
+
+For equality first release one job at a time, serving it immediately.
+Use peers with $f_i>\lambda_*$ in decreasing order of $f_i$,
+giving each $c_i$ until the horizon ends or the list runs out.
+If the horizon ends at a peer, take its $f_i$ as $\lambda$.
+Every higher priced peer has received its cap. All lower priced
+peers have received zero. This gives equality, including in a tie.
+
+Otherwise let $I=\{i:f_i>\lambda_*\}$. Divide the remaining time into
+equal cycles consisting of $h$ units for $K$ alone followed by $r_i h$
+units for each $i\in I$, one new job at a time. Use enough cycles that
+$r_i h\le c_i$ for every such peer. During a cycle the quantity
+$A_i-r_i A_0$ drops by $r_i h$ from $c_i$ and returns to $c_i$.
+It stays in $[0,c_i]$ for active peers. For unused peers it is
+nonincreasing. Thus every interval satisfies \eqref{eq:cap}.
+The cycles earn $\sum_{i\in I} f_i r_i h
+=\lambda_* (1+\sum_{i\in I}r_i)h$ per cycle. Equality follows using
+$\lambda=\lambda_*$. These jobs can all be scheduled by a serial
+server with times fixed in advance.
+\end{proof}
+
+\section{A sharp GPS comparison for arbitrary inputs}\label{sec:fluid}
+The same local data give a different answer when the reference
+receives the same work. No arrival envelope or statistical assumptions
+are needed.
+
+\begin{theorem}\label{th:gps}
+For every $t$ in the horizon,
+\begin{equation}\label{eq:gps}
+ D_G(t)\le M:=\sum_{i=1}^m\left(1-\frac{r_i}{U}\right)c_i.
+\end{equation}
+For positive $c_i$ this is the least constant uniform over arbitrary
+horizons and arrivals subject to \eqref{eq:cap}. It is a supremum even
+for serial preemptive service. For $m$ peers of weight $w_0$ and
+constant cap $c$ the answer is $m^2c/(m+1)$.
+\end{theorem}
+\begin{proof}[Proof of the bound]
+Let $D=D_G$, $e_i=A_i-G_i$ and $z_i=e_i+r_iD$.
+Conservation gives $D=\sum e_i$ and $\sum z_i=UD$. Write
+$Z_i=\max_{0\le u\le t}z_i(u)$ and $Z=\sum_i Z_i$.
+If $e_i$ is nonpositive at a maximizing time $u$, then
+$Z_i\le r_i Z/U$. Otherwise take the last zero $s$ of $e_i$ before
+$u$. The initial values are zero. At every time in $(s,u]$ the
+actual scheduler has served more of $i$ than GPS. GPS still has work
+for $i$, so $G_i(s,u)=r_i G_0(s,u)$. Hence
+\[
+ Z_i-r_iD(s)=A_i(s,u)-r_i A_0(s,u)\le c_i,\qquad
+ (U-r_i)D(s)=\sum_{j\ne i}z_j(s)\le Z-Z_i.
+\]
+Eliminating $D(s)$ gives in both cases
+\[
+ U Z_i\le (U-r_i)c_i+r_i Z .
+\]
+Sum over $i$ and use $\sum r_i=U-1$. We get $UD(t)\le Z\le UM$.
+\end{proof}
+
+\begin{proof}[Proof of sharpness]
+The case with no peers is immediate. Write
+$b_i=(1-r_i/U)c_i>0$ and $z_i^*=r_iM+b_i$. Then
+\[
+ \sum_i z_i^*=UM,\qquad
+ z_i^*-\frac{r_i}{U-r_i}\sum_{j\ne i} z_j^*=c_i.
+\]
+Fix a desired fraction $0<\beta<1$. We first allow simultaneous
+service at fractional rates. The construction ends at $z=\beta z^*$.
+At each completed stage $z=\alpha z^*$, so $D=\alpha M$ and
+$e_i=\alpha b_i>0$.
+
+Start at some $0<\alpha<\beta$ small enough that $\alpha z_i^*<c_i$
+for every peer. Give the peers $\alpha z_i^*$ each at constant rates
+over a common interval, with zero service to $K$. All flows are busy
+in GPS, giving the stated coordinates. We specify how to assign
+arrivals below.
+
+To increase $\alpha$ to $\alpha+\delta\le\beta$, update one coordinate
+at a time. Choose a common positive upper limit for $\delta$ such that
+at every stage
+\[
+ \delta r_i M<\alpha b_i,\qquad \delta z_i^*<(1-\alpha)c_i .
+\]
+A fixed sufficiently small step works from the initial $\alpha$
+through $\beta$, shortening the last step if needed. When coordinates
+are between the two stage vectors, $D\le(\alpha+\delta)M$,
+so every $e_i$ is positive. To update $i$ perform the following
+three operations.
+
+\begin{enumerate}
+\item Give all tasks except $i$ proportional service. Let the actual
+queue of $i$ be empty. Its outstanding GPS work is $e_i$, so it drains
+in $e_i U/r_i$ units of time. Throughout, the $z_j$ for $j\ne i$ are
+unchanged since the two services to $j$ are each proportional to the
+corresponding service to $K$. The shortfall $D$ decreases. Other leads
+therefore remain positive. At the end $e_i=0$ and
+$z_i=r_i\sum_{j\ne i} z_j/(U-r_i)$.
+\item Keep $i$ absent from both systems for at least
+$(U-r_i)c_i/r_i$ time, serving all others proportionally. This leaves
+all $z_j$ unchanged and reduces $A_i-r_i A_0$ by at least $c_i$.
+\item Release new work for $i$ and serve it alone until
+$z_i=(\alpha+\delta)z_i^*$. The needed service is positive because
+the first operation reduced $z_i$. It is at most
+$\alpha c_i+\delta z_i^*<c_i$ by the identity for $z^*$.
+During this operation $z_i$ increases at unit speed and all other
+coordinates stay constant. The other leads decrease to positive
+values.
+\end{enumerate}
+
+To realize the inputs, fix the whole finite rate schedule first.
+At the start and on each return of $i$, release exactly the work
+planned for it through its next empty interval. Add one extra unit
+to the final batch of each peer to keep it busy at the terminal time.
+There is no other release. The actual work of $i$ is exhausted by
+the start of its own drain. The predicted GPS workload equals the
+actual remaining workload plus $e_i$. The positivity checks above
+show that these rates obey GPS, including the prescribed time of
+emptying. In the initial interval the leads grow linearly from zero.
+Thus this is a common, exogenous work trace.
+
+Each $A_i-r_i A_0$ increases only in its initial allocation or its
+own return steps. Each such rise is strictly below $c_i$ and consecutive
+rises are separated by decreases of at least $c_i$. This proves
+\eqref{eq:cap} with strict slack. The final discrepancy is $\beta M$.
+
+Finally subdivide each constant-rate segment into intervals of
+length at most $\eta$. Within each interval serve each task serially
+for its prescribed amount. All work needed is available at its start
+and service agrees at its end. GPS sees the same releases.
+Each service curve changes by at most $\eta$ pointwise. The error in
+any interval comparison is at most $2(1+r_i)\eta$. Choose $\eta$
+using the positive slack in the finite construction. The final
+discrepancy is unchanged, and $\beta$ can tend to one.
+\end{proof}
+
+\section{Changing weights and intermittent targets}\label{sec:changing}
+The comparison results are uniform over a larger class. Let even $K$
+have arbitrary releases. Use total busy time for $H$. Actual and GPS
+queues see the same arrivals and capacity in the GPS comparison.
+Their total unfinished work is identical because both are work
+conserving, so both are busy at the same times. Allow the weights
+to vary. Take constants $r_i>0$ such that the instantaneous ratio of
+peer $i$'s weight to the target's is at least $r_i$ whenever they are
+both served or eligible for service in the respective reference.
+Here eligibility for service means having work, independently of any
+kernel deadline test. Use the constants $r_i$ in \eqref{eq:cap} and
+in both formulas. Compute the actual references with the current
+weights, assigning zero runnable share to an absent $K$.
+
+\begin{corollary}
+Equations~\eqref{eq:price} and~\eqref{eq:gps} remain sharp worst-case
+bounds over this enlarged class given the lower ratios and positive
+interval caps. In the GPS bound $H$ may be any busy horizon.
+\end{corollary}
+\begin{proof}
+In the runnable calculation, service to $i$ still increases the
+target deficit at rate at most $f_i$. In the GPS calculation conservation
+still gives $\sum z_i=UD$. While $e_i>0$ the peer remains busy in GPS.
+It gets at least $r_i$ times the service of $K$, including when $K$
+is absent. Thus $G_i(s,u)\ge r_i G_0(s,u)$, the direction needed for
+the maximum argument. Both sharpness constructions belong to this
+class with constant weights and one always busy task.
+\end{proof}
+
+Sharpness is uniform over inputs obeying these inequalities.
+A prescribed sequence of weight changes can impose further constraints.
+For example, on a trace with a long absence of $K$, a pairwise cap
+can include the entire service to a peer during that absence.
+When no useful fixed caps are available, the runnable bound can also
+be applied separately to busy spells and summed. The GPS proof above
+does not restart the fluid system at changes of weight.
+
+\section{From Linux accounting to interval bounds}\label{sec:bridge}
+
+The preceding two theorems use no knowledge of the scheduler.
+This section gives sufficient conditions for applying them to a
+changing Linux leaf. The raw queue statistic also admits a bound
+without any summation over wakes.
+
+\paragraph{Virtual coordinates.}
+Normalize weights by the nice-0 weight, so that $w_0=1$ for a
+normal-priority target. A service increment $x$ ideally advances
+task $i$ by $x/w_i$. The code uses integer arithmetic, and we keep
+its discrepancy in the service estimate below. Write $v_i$ and $d_i$
+for the virtual runtime and deadline, and $V$ for the exact weighted
+mean over attached entities, including any delayed ones. A selection
+is eligible when $v_i\le V$. At a selection where $K$ is eligible,
+suppose the winning peer has $d_i\le d_0$. This follows from the
+minimum-deadline rule for fresh unprotected picks without an overriding
+buddy. Group continuation with its original pick whenever the same
+deadline remains in force.
+
+Suppose $d_0-v_0\le s$ at selections. In a grant to peer $i$, let
+$q_i$ bound its virtual advance and $o_i\ge0$ bound the distance its
+final runtime can exceed its dispatch deadline. Take
+\begin{equation}\label{eq:caplocal}
+ h_i=\max(q_i,s+o_i).
+\end{equation}
+If $K$ is ineligible at the pick, $v_i\le V<v_0$ then, so the end
+lead over $K$ is at most $q_i$. Otherwise the end runtime is at most
+$d_i+o_i\le v_0+s+o_i$. The bound holds inside a grant by monotonicity.
+A protected or exceptional choice must satisfy the same comparison
+or have a separate allowance. A deadline advantage of up to $a_i$
+can be covered by replacing $s$ by $s+a_i$ in the second term.
+These are bounds on accounted advances, with any preemption delays
+included. A nominal clock rate alone does not certify them.
+
+\begin{proposition}[Raw lag with changing membership]\label{prop:raw}
+Keep the target attached with monotone runtime and fixed weight.
+Allow arbitrary changes of the other attached entities.
+At entry suppose each peer is placed at or below the previous mean
+or with lead at most $h_i$ over the target. Assume the initial leads
+are at most $h_i$. An entity that stays attached without service
+retains its coordinate or obeys the same placement condition.
+Suppose a number $M_0\ge0$ satisfies for every allowed attached
+peer set $P$
+\begin{equation}\label{eq:water}
+  \sum_{i\in P} w_i\pos{h_i-M_0}\le w_0 M_0 .
+\end{equation}
+Then $V-v_0\le M_0$ throughout, including after removals.
+\end{proposition}
+\begin{proof}
+Maintain the individual inequalities $v_i-v_0\le\max(M_0,h_i)$.
+They imply the mean bound by multiplying by the weights and using
+\eqref{eq:water}. The mean bound in turn preserves the individual
+inequalities on entry. Removals preserve every surviving inequality,
+target service decreases leads, and peer service uses
+\eqref{eq:caplocal}.
+\end{proof}
+
+The smallest $M_0$ in \eqref{eq:water} is the maximum of
+$\sum_{i\in S}w_i h_i/(w_0+\sum_{i\in S}w_i)$ over subsets $S$
+of allowed sets, including the empty subset. Indeed at any candidate
+threshold only positive summands matter. For $m$ equal peers of
+the target's weight with a common $h$, this gives $mh/(m+1)$.
+This uniform coefficient is sharp. Start at equality with full
+deadlines, put the target last in the queue of ties, and give each
+peer a full tick $T>R$ before the target. All outstanding first turns
+have equal deadlines and remain eligible. The renewed ones have
+later deadlines. With $h=T$ the mean lead is exactly $mT/(m+1)$.
+Thus the bound is sharp in this family even without turnover.
+With unequal weights or additional deadline structure it can be loose.
+
+Ordinary zero-credit arrivals and nonnegative saved credits satisfy
+the placement condition by \code{place\_entity}. New positions with
+negative saved credit require a checked lead allowance. The result
+concerns the exact mean and hence also the mean rounded down at a
+refresh. A stale stored origin and the clipped return of
+\code{entity\_lag} are separate quantities.
+
+\paragraph{A certificate for $c_i$.}
+Assume fixed weights in the interval, a continuously runnable $K$,
+and no coordinate change for
+$K$ except its service. Keep the peer's last coordinate during absence.
+Let $l_i$ bound $v_0-v_i$ while attached, including immediately
+after entry. Let $J_i$ bound the sum of downward coordinate jumps
+on reentry or adjustment, and $E_i$ bound
+\[
+ \bigl(A_i-w_i\Delta_{\rm run}v_i\bigr)
+ +r_i\bigl(w_0\Delta_{\rm run}v_0-A_0\bigr)
+\]
+on each subinterval, with service and increments taken on that
+subinterval. Here $\Delta_{\rm run}$ counts advances from service
+alone. At nice 0 both terms vanish for a pair. In general they can be
+computed from the integer update rule, or bounded by summing positive
+rounding errors. Then \eqref{eq:cap} holds with
+\begin{equation}\label{eq:cert}
+ c_i=w_i(h_i+l_i+J_i)+E_i .
+\end{equation}
+Indeed shorten the interval to the start of the first and end of the
+last peer service within it. This can only increase the difference.
+The endpoint lead is at most $h_i$ and the starting lead at least
+$-l_i$. Adding back the downward jumps and accounting errors proves
+the claim. An interval without peer service is immediate.
+
+For an arbitrary recorded workload the running-minimum calculation
+before Theorem~\ref{th:price} gives the exact interval caps in one
+pass over service increments. Equation~\eqref{eq:cert} instead isolates
+which implementation bounds would suffice in advance. Repeated
+backward moves or accumulating arithmetic errors can make these
+budgets grow. We have no workload-independent bound on those budgets
+for general Linux. The corollary handles changing weights at the
+service level. The fixed-weight estimate \eqref{eq:cert} cannot
+automatically be used across a reweighting or a migration.
+
+\section{Verification and observations}\label{sec:observed}
+
+\paragraph{Executing selected kernel functions.}
+The accompanying driver pins scheduler sources in the Linux stable tree
+by SHA-256. It compiles the scheduler's red-black tree, placement,
+selection, tick, grant renewal, sleep, delayed requeue and wakeup
+preemption functions \cite{fair,features}. The adapter supplies the
+clock, immediate scheduling at reschedule points, a single leaf,
+process fields, and an ordinary policy. It routes a final delayed
+dequeue to the leaf function, with unrelated tracing, group and
+load-average bookkeeping omitted. This is a userspace replay of
+selected functions. It does not establish that an unmodified kernel
+can generate every chosen timing sequence.
+
+Three phases of the equality example and nine parameter pairs of the
+strict example ran for 10000 periods each. The checker compared
+charged service and the number of delayed removals with the closed
+forms. Three two-job traces checked the GPS boundary. The two
+mathematical optimizations have separate checks. In 1200 exact
+examples serial schedules met the runnable bound and the interval
+caps. A rational simulator took precomputed arrivals and independently
+ran the GPS queues to completion of the comparison horizon.
+The following are synthetic schedules for Theorem~\ref{th:gps}.
+\begin{center}
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Weight ratios & Caps & Achieved & Supremum\\
+\midrule
+$1$ & $8$ & $999/250$ & $4$\\
+$1,1$ & $1,1$ & $333/250$ & $4/3$\\
+$1,1,1$ & $1,1,1$ & $8991/4000$ & $9/4$\\
+$2,1,3$ & $1,2,1$ & $2997/1000$ & $3$\\
+$1,2,1,2$ & $3,2,1,2$ & $10989/1750$ & $44/7$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Live comparison.}
+On an x86-64 virtual machine reporting Linux 6.18.64 we put two
+normal-priority processes on the same CPU. The target ran a busy loop.
+The other process requested bursts of 3.5 ms of thread CPU time,
+polling its own clock. It then slept for a requested duration or
+until a periodic release, omitting sleep if already late. We checked
+weights, policy, 2.8 ms slices, migration counts and the target's
+voluntary switch count. No global tunables were changed. We recorded
+24 two-second relative-sleep trials including a busy control, 17
+exploratory single trials at other delays and 24 two-second periodic
+trials.
+
+For a diagnostic we computed half the difference between $B$'s
+recorded CPU time and its recorded runqueue waiting time, using
+\code{/proc/PID/schedstat} \cite{stats}. This equals $D_R$ if
+the former is exact and all and only the latter represents service
+to $K$ while $B$ is runnable. Accounting boundaries, other work,
+timer jitter, virtualization and delayed dequeue prevent us from
+assuming that identity on the live system. The numbers are changes
+over a trial in milliseconds, with six trials per row.
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Workload & Minimum & Median & Maximum\\
+\midrule
+Continuous & $-4.873$ & $-1.035$ & $1.147$\\
+Sleep 4 ms & $-11.365$ & $3.146$ & $8.109$\\
+Sleep 8 ms & $-1.304$ & $0.646$ & $4.695$\\
+Sleep 12 ms & $-4.371$ & $-0.016$ & $0.597$\\
+Period 8 ms & $-2.310$ & $17.711$ & $29.645$\\
+Period 10 ms & $3.007$ & $8.293$ & $11.150$\\
+Period 12 ms & $-0.098$ & $2.335$ & $10.879$\\
+Period 16 ms & $-7.642$ & $0.470$ & $2.170$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The largest live value is far below the replay rate of 500 ms in
+two seconds. The live observations do not establish sustained drift,
+a violation of the GPS bound or a corresponding application latency.
+
+\paragraph{Formal scope.}
+Lean 4.37.1 checks the pair invariant, the quarter bound, equality and
+strict-cycle arithmetic, an interval register inequality, the weighted
+runnable upper certificate for a list of peers, the GPS last-zero
+algebra and weighted maximum argument, and the weighted mean
+inequality. Common denominators are cleared. The continuous-time
+reductions, tightness constructions for arbitrary populations and
+the correspondence with C are mathematical arguments here.
+The project contains no formal semantics of the entire Linux kernel.
+
+\section{Relation to previous work and limits}
+Parekh and Gallager \cite{pg} define the weighted fluid reference.
+Golestani \cite{scfq} studies differences in normalized service in
+fair queueing. Bennett and Zhang \cite{wf} compare a packet scheduler
+with GPS using more structure than \eqref{eq:cap}. Our comparison
+uses only one-sided service inequalities against a persistent target.
+The peer can be empty over part of the comparison interval, which
+matters when using a bound stated only for jointly backlogged flows.
+Caprita et al.~\cite{gr} use a GPS service-error criterion for CPU
+scheduling. Stoica et al.~\cite{rtss} study EEVDF with virtual
+deadlines. Goddard and Tang \cite{gt} already challenge timing
+conclusions for changing populations. Our two processes retain their
+identities through every cycle.
+
+Linux explicitly lets a sleeping entity pay off negative lag
+\cite{docs}. The 2023 discussion \cite{tick} addressed accounting
+when a slice is shorter than a tick. A November 2026 thread
+\cite{delay} identifies a separate stale-accounting issue during
+delayed wake. The strict construction completes delayed removal
+before each wake. The equality example returns to exact parity even
+if the pending charge is posted first.
+Searches of indexed service discrepancy, relative fairness, GPS,
+EEVDF and Linux discussions did not identify the two sharp
+conversions in this form. We do not claim first priority.
+
+The practical consequence is a choice of metric. Keeping the observed
+runnable sets fixed may assign a different total to a job than the
+job actually requested. An unbounded discrepancy for this metric
+alone gives no proof of starvation. For fixed arrivals, a check of
+pairwise service on all intervals gives a quantitative GPS bound.
+The unrestricted problem of deriving optimal interval caps for all
+Linux configurations, including migration, hierarchy, changing
+weights and arbitrary preemption delays, remains open here.
+
+\begin{thebibliography}{12}
+\bibitem{pg} A. K. Parekh and R. G. Gallager,
+\href{https://doi.org/10.1109/90.234856}{\emph{A generalized processor sharing approach to flow control in integrated services networks: the single-node case}},
+IEEE/ACM Transactions on Networking \textbf{1} (1993), 344--357.
+\bibitem{scfq} S. J. Golestani,
+\emph{A self-clocked fair queueing scheme for broadband applications},
+IEEE INFOCOM, 1994, 636--646.
+\bibitem{wf} J. C. R. Bennett and H. Zhang,
+\href{https://www.cs.cmu.edu/~hzhang/publications.html}{\emph{WF$^2$Q: Worst-case fair weighted fair queueing}},
+IEEE INFOCOM, 1996, 120--128.
+\bibitem{gr} B. Caprita, W. C. Chan, J. Nieh, C. Stein and H. Zheng,
+\href{https://www.usenix.org/legacy/publications/library/proceedings/usenix05/tech/general/full_papers/caprita/caprita_html/index.html}{\emph{Group ratio round-robin: O(1) proportional share scheduling for uniprocessor and multiprocessor systems}},
+USENIX Annual Technical Conference, 2005.
+\bibitem{rtss} I. Stoica, H. Abdel-Wahab, K. Jeffay, S. K. Baruah,
+J. E. Gehrke and C. G. Plaxton,
+\href{https://doi.org/10.1109/REAL.1996.563725}{\emph{A proportional share resource allocation algorithm for real-time, time-shared systems}},
+IEEE RTSS, 1996, 288--299.
+\bibitem{gt} S. Goddard and J. Tang,
+\emph{EEVDF proportional share resource allocation revisited},
+IEEE RTSS Work in Progress, 2000, 21--24.
+\bibitem{docs} Linux kernel contributors,
+\href{https://docs.kernel.org/scheduler/sched-eevdf.html}{\emph{EEVDF scheduler}}.
+\bibitem{fair} Linux stable v6.18.64,
+\href{https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/fair.c}{\emph{kernel/sched/fair.c}},
+especially lines 715--820, 973--1094, 1127--1150, 1294--1341,
+5315--5493, 5514--5758, 7054--7083 and 8981--9146.
+\bibitem{features} Linux stable v6.18.64,
+\href{https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/features.h}{\emph{kernel/sched/features.h}},
+lines 1--67.
+\bibitem{stats} Linux kernel contributors,
+\href{https://docs.kernel.org/scheduler/sched-stats.html}{\emph{Scheduler statistics}},
+section on per-process counters.
+\bibitem{tick} P. Zijlstra,
+\href{https://lkml.iu.edu/2306.1/00434.html}{\emph{Re: Implement latency-nice}},
+Linux Kernel Mailing List, June 8, 2023.
+\bibitem{delay} M. Galbraith,
+\href{https://lkml.iu.edu/2611.0/20860.html}{\emph{Re: Move to a single runqueue}},
+Linux Kernel Mailing List, November 6, 2026.
+\end{thebibliography}
+\end{document}

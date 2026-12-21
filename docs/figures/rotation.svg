@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="858" height="224" viewBox="0 0 858 224" role="img" aria-labelledby="title desc">
+  <title id="title">Service during a round trip between two CPUs</title>
+  <desc id="desc">X alternates with A on CPU 0 for 22 ticks while B runs alone. X then alternates with B on CPU 1 for 22 ticks while A runs alone. X receives 22 ticks. A and B each receive 33.</desc>
+  <defs>
+    <pattern id="aloneA" width="16" height="38" patternUnits="userSpaceOnUse">
+      <rect width="15" height="38" rx="2" fill="#065470"/>
+    </pattern>
+    <pattern id="aloneB" width="16" height="38" patternUnits="userSpaceOnUse">
+      <rect width="15" height="38" rx="2" fill="#228476"/>
+    </pattern>
+    <pattern id="moving" width="32" height="38" patternUnits="userSpaceOnUse">
+      <rect width="15" height="38" rx="2" fill="#c35016"/>
+    </pattern>
+    <g id="visit">
+      <rect width="352" height="38" fill="url(#moving)"/>
+    </g>
+  </defs>
+  <rect width="858" height="224" rx="12" fill="#f6f8fa"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="16" fill="#203848">
+    <g text-anchor="middle">
+      <text x="280" y="35" font-weight="bold">X shares with A</text>
+      <text x="644" y="35" font-weight="bold">X shares with B</text>
+    </g>
+    <text x="28" y="76">CPU 0</text>
+    <text x="28" y="126">CPU 1</text>
+    <g transform="translate(104 51)">
+      <rect width="352" height="38" fill="url(#aloneA)"/>
+      <use href="#visit"/>
+      <g transform="translate(0 50)">
+        <rect width="352" height="38" fill="url(#aloneB)"/>
+      </g>
+    </g>
+    <g transform="translate(468 51)">
+      <rect width="352" height="38" fill="url(#aloneA)"/>
+      <g transform="translate(0 50)">
+        <rect width="352" height="38" fill="url(#aloneB)"/>
+        <use href="#visit"/>
+      </g>
+    </g>
+    <path d="M462 19V146" fill="none" stroke="#7994a4" stroke-dasharray="4 4"/>
+    <g font-size="14" fill="#445c6c">
+      <text x="104" y="161">0</text>
+      <text x="462" y="161" text-anchor="middle">22</text>
+      <text x="820" y="161" text-anchor="end">44 elapsed ticks</text>
+    </g>
+    <g transform="translate(104 185)">
+      <rect width="15" height="15" rx="2" fill="#c35016"/>
+      <text x="24" y="13">X receives 22 ticks</text>
+      <rect x="244" width="15" height="15" rx="2" fill="#065470"/>
+      <text x="268" y="13">A receives 33 ticks</text>
+      <rect x="488" width="15" height="15" rx="2" fill="#228476"/>
+      <text x="512" y="13">B receives 33 ticks</text>
+    </g>
+  </g>
+</svg>

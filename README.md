@@ -1,82 +1,85 @@
-# Fairness in EEVDF and Linux
+# Fairness in EEVDF and Linux, in Lean 4
 
-[Six-page overview](paper/overview.pdf) · [Collected papers and proofs](paper/eevdf_fairness.pdf) · [Lean theorem index](FORMALIZATION.md) · [Verification](#verification)
+[![Lean Action CI](https://github.com/vltanh/lean4-linux-eevdf/actions/workflows/lean.yml/badge.svg?branch=main)](https://github.com/vltanh/lean4-linux-eevdf/actions/workflows/lean.yml?query=branch%3Amain)
 
-**Equal CPU weights do not ensure a bounded global service gap in the Linux 6.18.64 models studied here.** Two workers can share each queue fairly and still receive different amounts of service over time if they face different competition. The strongest examples use ordinary nice-0 workers with identical CPU masks. They require specific topology and execution conditions.
+Can equal-weight workers share each CPU fairly and still drift apart in total service? In a model of Linux 6.18.64, the load balancer repeatedly moves the worker that has to share. That worker gets **half a CPU**. Each resident gets **three quarters**. The gap grows even though both CPUs stay busy.
 
-The original EEVDF request algorithm raises a separate issue. One early completion can invalidate the individual short-request guarantee under the actual-use recurrence of Stoica et al. Linux renews requests differently.
+The original Earliest Eligible Virtual Deadline First (EEVDF) algorithm has a separate problem. A client that finishes early can make a peer miss its deadline by an arbitrarily large amount. The [example trace](experiments/witness6.csv) shows a unit request due at time 24 and completed at 28. Linux uses a different renewal rule.
 
-## Results and evidence
+[Overview](docs/paper/overview.pdf) · [Collected papers](docs/paper/eevdf_fairness.pdf) · [LaTeX source](docs/paper/) · [Results and evidence](docs/results.md) · [Lean theorem index](docs/theorems.md)
 
-The [56-page volume](paper/eevdf_fairness.pdf) opens with the common definitions and main results. It includes all five studies with their original theorem numbers and bibliographies. Use the bookmarks to move between parts.
+![X alternates with A on CPU 0, then with B on CPU 1. Each resident runs alone during the other visit.](docs/figures/rotation.svg)
 
-| Part and volume pages | Main finding | Reproduction |
-|---|---|---|
-| [A. Automatic balancing](paper/automatic_eevdf.pdf) · 7–15 | On two CPUs a moving worker gets 1/2 of a CPU and each resident gets 3/4. A separate fork burst leaves 14 and 12 workers on the CPUs indefinitely. | [Load tracking, EEVDF replay and unpinned data](linux/automatic/README.md) |
-| [B. Migration and hierarchy](paper/pairwise_eevdf.pdf) · 16–24 | Directed moves can create 1.2 ms of difference per 12 ms. Integer group accounting can give two children one extra tick each per 126,314 ticks. | [Integer checks, migrations, groups and 48 live records](linux/pairwise/README.md) |
-| [C. Changing workloads](paper/dynamic_eevdf.pdf) · 25–34 | An observed-runnable reference can accumulate a 2 ms shortfall per 8 ms while a fluid server given the same jobs has zero discrepancy at every period boundary. Sharp formulas cover finite rosters with interval caps. | [Sleep and wake replays, reference schedules and 65 trials](linux/dynamic/README.md) |
-| [D. Recurring Linux lag](paper/linux_eevdf.pdf) · 35–42 | At tick 180 a nice-0 worker with 32 nice-19 peers has raw lag 26.212765 ms. The exact range after startup at round ends is 25,761,702 through 27,038,297 ns. | [Pinned functions, 360,000 ticks and 48 live trials](linux/README.md) |
-| [E. Early completion](paper/eevdf_ams.pdf) · 43–56 | With three equal clients, one inaccurate announcement can cause arbitrarily large lag and lateness even as its relative error vanishes. The paper gives sharp replacements by population size and prescribed weights. | [Simulators, rational checks and 28-turn witness](experiments/README.md) |
+*Each bar is a 4 ms tick. In 44 ticks, X receives 22 turns and each resident receives 33. Another trip adds 11 ticks to each resident's lead over X.*
 
-### How to interpret the Linux results
+## Definitions
 
-Part A models two identical non-SMT cores in a shared-cache domain with threshold 117, periodic ticks, a single fair group and no background interference. The automatic transfer occurs every 88 ms under the specified order of tick, balancing and dispatch. The stationary examples require an initial burst. Their subsequent balancing phases are arbitrary. With only two workers already separated, this balancer cannot reproduce the directed return in Part B.
+Let $k$ be a target's service and $b$ a peer's service over the same observation. The **least admissible ratio** is the smallest $r$ for which one constant $C$ bounds $b-rk$ over the whole family. For $r=p/q$ with $q>0$, [`Admits`](EEVDF/Defs.lean) uses the equivalent integer inequality
 
-In the [unpinned ten-worker trial](linux/automatic/summary.txt), all sixteen singleton-to-sharer service gaps exceeded 26.46 CPU seconds in a minute on a nine-vCPU virtual machine. No migration counter increased in that window. This records finite unequal service. The trial does not identify the responsible kernel path, establish indefinite growth on that machine or reproduce the modeled three-worker rotation.
+$$
+q b \le p k + c.
+$$
 
-With arbitrary populations and CPU restrictions, elapsed time is the sharp uniform upper bound for a peer's excess service over any fixed nonnegative multiple of the target's service. No finite multiplier gives a workload-independent constant cap in that class. Part B explains why. Earlier CFS work already documented unequal service across CPUs. We make no general priority claim or claim of a Linux API violation.
+A **deficit** compares target service with a reference allocation. The observed runnable reference uses the workers actually ready to run at each instant. Generalized processor sharing (GPS) runs the same arrivals on a fluid server and tracks its own unfinished jobs. **Raw lag** in the fixed-tick Linux model is the integer weighted mean of virtual runtimes minus the nice-0 target's virtual runtime, before clamping.
 
-### What Lean proves
+## Results
 
-Import `EEVDF` for the complete library. [Summary.lean](EEVDF/Summary.lean) uses one definition for observations of target service `k` and peer service `b`. A ratio `p/q` with `q > 0` admits a cap if `q*b - p*k` is bounded above. The theorem `EEVDF.Summary.threshold` combines a uniform upper bound with exact repeated service counts to prove the least ratio.
+The [Challenge](Palomar/Challenge.lean) gives the definitions and statements independently of the proofs. The [Solution](Palomar/Solution.lean) derives the following results in `EEVDFClaim`. The [result map](docs/results.md) covers the paper theorems, further Lean results, source replays and measured intervals, with assumptions for each.
 
-| Family | Least ratio | Lean theorem in EEVDF.Summary |
-|---|---:|---|
-| Repeating automatic visits, either resident against the moving worker | 3/2 | [mobile](EEVDF/Summary.lean#L125) |
-| Stationary queues of sizes 7 and 6 or 14 and 12 with bounded local error | 7/6 | [fixedQueues](EEVDF/Summary.lean#L145) |
-| Complete directed cycles, including extra equal turns | 23/20 | [forcedMoves](EEVDF/Summary.lean#L102) |
-| Fixed target and peer tag increments a and d | a/d | [flat](EEVDF/Summary.lean#L59) |
-| Fixed group example with alternating children and specified ties | 42105/42104 | [tree](EEVDF/Summary.lean#L81) |
+| Model | Conclusion | Lean declarations |
+| --- | --- | --- |
+| [Common criterion](docs/results.md#the-common-test) | An upper bound at $a/d$ and repeated blocks $(dn,an)$ give the exact threshold $a/d$. | `threshold` |
+| [Automatic balancing](docs/results.md#a-automatic-balancing) | Either resident has ratio $3/2$ against the mover. Fork bursts force splits of $7+6$ or $14+12$ that survive subsequent checks. Bounded local error gives ratio $7/6$. | `mobile`, `queueSplit`, `fixedQueues` |
+| [Directed moves](docs/results.md#b-migration-and-hierarchy) | Complete cycles have ratio $23/20$. A gap of $1.2n$ ms is possible in $4(n^2+2n)$ ms. | `forcedMoves`, `sparse` |
+| [Integer accounting](EEVDF/Pairwise.lean) | Fixed tag increments $a,d>0$ give $a/d$. In the group example either child has ratio $42105/42104$ and a sharp allowance of two ticks. Equal service has no constant allowance in the unequal examples. | `flat`, `tree`, `treeAllowance`, `equalShareFails` |
+| [Changing workloads](docs/results.md#c-changing-workloads) | With equal weights, horizon $H$ and peer grants capped at $Q$, runnable deficit is at most $(H+Q)/4$, sharply. A periodic peer can add 2 ms of deficit per 8 ms while period service stays equal. | `quarter`, `sharp`, `twoReferences` |
+| [Recurring lag](docs/results.md#d-recurring-lag) | Against 32 nice $+19$ peers, raw lag is 26,212,765 ns at tick 180. In every block of 2,000,000 rounds after the first, round ends realize every integer from 25,761,702 through 27,038,297 ns and no others. | `tick180`, `roundRange`, `spectrum` |
+| [Early completion](docs/results.md#e-early-completion) | Under actual-use renewal a single refund can force both lag and lateness above any prescribed bound, even with arbitrarily small relative error. | `wellFormed`, `recurrence`, `deadlineCrossing`, `refund` |
 
-At the last ratio the exact allowance is 8 ms under the stated tie rule. The module also packages the round-end spectrum, the equal-pair period counts and the original single-refund counterexample. See the [theorem index](FORMALIZATION.md) for the inputs to each proof and the [axiom log](audit.txt) for every named theorem.
+## Proof outline
 
-The formalization covers integer scheduling models, invariants, witnesses and consequences of stated inequalities. The papers give the continuous-time arguments and general extremal constructions. The C replays exercise extracted Linux functions with supplied clocks and environment. An independent Python calculation checks the automatic load return. There is no formal refinement proof from the complete kernel to Lean.
+* [Service ratios](EEVDF/Summary.lean) follow by bounding the excess at the proposed ratio. On $n$ repeated blocks, every smaller multiplier leaves an excess linear in $n$.
+* [Wake and sleep](EEVDF/Dynamic.lean) track the target's service while the peer is runnable. [Fluid estimates](EEVDF/Fluid.lean) use peak inequalities for the competing queues.
+* [Round ends](EEVDF/Linux.lean) constrain the target's turn count by integer inequalities. A modular inverse produces a round for each lag independently of tie choices.
+* [Early completion](EEVDF/Counterexample.lean) follows from strict eligibility and deadline comparisons. A [cutoff potential](EEVDF/Bound.lean) accounts for unused service in the replacement bounds.
 
-### The original request model
+Lean proves statements about integer models. The rotation assumes the visit pattern derived in [Part A](docs/paper/automatic_eevdf.pdf) for identical cores, synchronized ticks and a specified order of events. The lag spectrum requires a common starting tag, 4 ms charges and a 2.8 ms nominal slice. Continuous-time reductions and general extremal constructions are in the papers. The [C replays](linux/README.md) test selected kernel functions with supplied clocks. The archived worker counters measure finite intervals. A proof connecting the full Linux kernel to these models remains open.
 
-For a target with share `f` announcing at most quantum `q`, let `E` bound each peer's unused service per request. Over remaining positive shares and request streams the lag suprema are as follows.
+## Prior work
 
-| Clients | Supremum |
-|---|---|
-| 2 | q max(f, 1−f) |
-| 3 | max(q, f(q+E)) |
-| 4 or more | q+fE |
+[Meehean](https://research.cs.wisc.edu/adsl/Publications/meehean-thesis11.pdf) and [Kim, Choi and Huh](https://doi.org/10.1109/TPDS.2018.2851515) document unequal service across Linux runqueues. The examples here identify particular queue assignments and the precise ratios they support.
 
-The [example trace](experiments/witness6.csv) finishes a unit request at 28 with deadline 24. It uses equation (12) of [Stoica et al., RTSS 1996](https://doi.org/10.1109/REAL.1996.563725). The one-quantum guarantee survives when every announcement is short. Part E, Section 10 discusses earlier corrections, including Goddard and Tang, and the limits of the priority search.
+[Stoica et al.](https://doi.org/10.1109/REAL.1996.563725) advance the next eligibility tag by actual use. [Goddard and Tang](https://www.researchgate.net/publication/228727930_EEVDF_proportional_share_resource_allocation_revisited) discuss a failure when shares change. The forced trace keeps membership and weights fixed. [Prior work](docs/prior-work.md) explains where the deadline argument fails and compares scheduling algorithms, kernel discussions and formal precedents.
 
 ## Verification
 
-Use Lean 4.19.0 with Lake and Python 3.10 or later. The full suite also requires a 64-bit Linux host and a GNU C11 toolchain. Leave assertions enabled. Run one command at the repository root.
+Lean and Std are pinned at `v4.37.1`. Run from the repository root. The last command fetches digest-checked Linux sources and replays the archived experiments. [Verification guide](docs/verification.md)
 
 ```sh
-# Lean, the theorem index and the axiom allowlist
-sh check-all.sh --lean-only
-
-# All five studies using a local Linux stable v6.18.64 source tree
-sh check-all.sh --source /absolute/path/to/linux-6.18.64
-
-# All five studies with automatic download of the digest-checked source inputs
-sh check-all.sh
+sh scripts/check.sh --lean-only
+lake env lake comparator --config=Palomar/comparator.json
+sh scripts/check.sh
 ```
 
-The complete check validates the 146 named theorems in 14 modules, numerical witnesses, compiled-source replays, figures derived from data and archived measurements. No root access or new live experiments are needed. The original `sh check.sh` still runs the early-completion study and the Lean audit.
+[Comparator configuration](Palomar/comparator.json) · [Palomar metadata](Palomar/formalization.yaml) · [Axiom dependencies](docs/audit.txt)
 
-## Rebuild the volume
+## Layout
 
-The [overview source](paper/overview.tex) uses AMS-LaTeX, TikZ and booktabs. The [assembly script](paper/assemble.py) uses PyMuPDF 1.26.6 and the five individual PDFs already in this repository. PyMuPDF is only needed to assemble the volume.
-
-```sh
-cd paper
-for pass in 1 2 3; do pdflatex -halt-on-error -interaction=nonstopmode overview.tex; done
-python3 assemble.py
+```text
+EEVDF/        scheduling models, service bounds and counterexamples
+Palomar/      Challenge, Solution, Comparator configuration and metadata
+docs/         manuscripts, figures, results, prior work and verification
+scripts/      proof audit, theorem index, replay and paper builds
+linux/        pinned kernel functions, replay drivers and counter archives
+experiments/  request simulators, exact checks and companion measurements
 ```
+
+[Library entry point](EEVDF.lean) · [Repository guide](docs/layout.md)
+
+## Credits
+
+The-Anh Vu-Le maintains the repository. [Development and review](docs/CREDITS.md)
+
+## License
+
+[Apache-2.0](LICENSE) applies unless a file specifies otherwise. The marked Linux replay sources carry GPL-2.0-only notices.
