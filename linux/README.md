@@ -4,7 +4,9 @@
 
 At the 180th 4 ms tick, one nice-0 task sharing a CPU with 32 nice +19 peers has received 464 ms. Its entitlement is 720 × 1024/1504 ms. The difference is 26.212766 ms to the nearest nanosecond. The raw lag read from the updated mean is 26.212765 ms, while the clamped return of `entity_lag` is 6.8 ms.
 
-This tests the application of the steady-state lag bound to slice overrun, discussed [on LKML in June 2023](https://lkml.iu.edu/2306.1/00434.html). The 13.6 ms comparison doubles the slice-plus-tick clamp, one interpretation of the two-bound language in [fair.c](https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/fair.c#L703-L715). The result concerns transient service in a fixed single-leaf execution. It does not establish a permanent loss of CPU share or an application latency guarantee.
+The [comment above `entity_lag()`](https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/fair.c#L753-L775) gives a steady-state upper bound of $\max(r_{\max},q)$. Reading these parameters as the common 2.8 ms slice and the 4 ms tick gives 4 ms. The trace exceeds that value with fixed weights and no arrivals or departures. Each turn runs past its nominal slice, the case discussed [on LKML in June 2023](https://lkml.iu.edu/2306.1/00434.html).
+
+The clamp limits how much lag a task carries away at dequeue. Even twice that limit, 13.6 ms, falls below the raw lag in the trace. This tests one reading of the [comment above `avg_vruntime()`](https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/fair.c#L703-L715). The result concerns transient service in a fixed single-leaf execution. It does not establish a permanent loss of CPU share or an application latency guarantee.
 
 ## Verify the results
 

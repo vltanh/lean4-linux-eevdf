@@ -2,9 +2,11 @@
 
 [![Lean Action CI](https://github.com/vltanh/lean4-linux-eevdf/actions/workflows/lean.yml/badge.svg?branch=main)](https://github.com/vltanh/lean4-linux-eevdf/actions/workflows/lean.yml?query=branch%3Amain)
 
-Can equal-weight workers share each CPU fairly and still drift apart in total service? In a model of Linux 6.18.64, the load balancer repeatedly moves the worker that has to share. That worker gets **half a CPU**. Each resident gets **three quarters**. The gap grows even though both CPUs stay busy.
+How far can a runnable task fall behind? The [steady-state lag bound quoted in Linux 6.18.64](https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/fair.c#L753-L775) needs a qualification when a turn outlasts its slice. Taking the 2.8 ms slice as the request and the 4 ms tick as the quantum suggests a 4 ms limit. In the [scheduler replay](linux/replay/full.csv#L181), a nice-0 task sharing a CPU with 32 nice +19 peers reaches **26.21 ms of raw lag** at tick 180. On dequeue, `entity_lag()` would return 6.8 ms.
 
-The original Earliest Eligible Virtual Deadline First (EEVDF) algorithm has a separate problem. A client that finishes early can make a peer miss its deadline by an arbitrarily large amount. The [example trace](experiments/witness6.csv) shows a unit request due at time 24 and completed at 28. Linux uses a different renewal rule.
+Even equal-weight workers can drift apart in total service. In the [automatic balancing model](docs/results.md#a-automatic-balancing), the load balancer repeatedly moves the worker that has to share. That worker gets **half a CPU**. Each resident gets **three quarters**. The gap grows even though both CPUs stay busy.
+
+The Lean library also shows where the [original Earliest Eligible Virtual Deadline First (EEVDF) proof](docs/prior-work.md#where-the-deadline-argument-fails) relies on deadline order. When a client finishes early, its next request can have an earlier deadline. That client can then run again while a peer waits beyond the stated one-quantum allowance. In the [example trace](experiments/witness6.csv), a unit request due at time 24 finishes at 28. Linux uses a different renewal rule.
 
 [Overview](docs/paper/overview.pdf) · [Collected papers](docs/paper/eevdf_fairness.pdf) · [LaTeX source](docs/paper/) · [Results and evidence](docs/results.md) · [Lean theorem index](docs/theorems.md)
 
