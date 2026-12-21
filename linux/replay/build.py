@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import argparse,os,subprocess,urllib.request
 here=Path(__file__).resolve().parent
-def build(source,output,tick=4000000, dynamic=False, pairwise=False):
+def build(source,output,tick=4000000, dynamic=False, pairwise=False, entry=None):
     files={}
     for line in (here/'sources.sha256').read_text().splitlines():
         digest,name=line.split()
@@ -51,7 +51,7 @@ def build(source,output,tick=4000000, dynamic=False, pairwise=False):
         driver=here.parent/'pairwise' if pairwise else (here.parent/'dynamic' if dynamic else here)
         subprocess.run([os.getenv('CC','cc'),'-std=gnu11','-O2','-fno-strict-aliasing',
                         '-fwrapv',f'-DTICK_NSEC={int(tick)}UL','-Wall','-Wno-unused-function','-Wno-unused-variable','-Wno-unused-but-set-variable',
-                        '-I',str(p),'-I',str(here),'-I',str(driver),'-I',str(here.parent/'dynamic'),str(driver/'run.c'),'-o',str(output)],check=True)
+                        '-I',str(p),'-I',str(here),'-I',str(driver),'-I',str(here.parent/'dynamic'),str(entry or driver/'run.c'),'-o',str(output)],check=True)
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source',type=Path,help='local pinned Linux source root, otherwise download')

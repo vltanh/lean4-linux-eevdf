@@ -89,3 +89,25 @@
 'EEVDF.Migration.sparse' depends on axioms: [propext, Classical.choice, Quot.sound]
 'EEVDF.Migration.roundEligibility' does not depend on any axioms
 'EEVDF.Migration.noUniformSlope' depends on axioms: [propext, Quot.sound]
+'EEVDF.Automatic.peltStep' depends on axioms: [propext, Quot.sound]
+'EEVDF.Automatic.rawBand' depends on axioms: [propext, Quot.sound]
+'EEVDF.Automatic.quotientBand' depends on axioms: [propext, Quot.sound]
+'EEVDF.Automatic.forkTable' does not depend on any axioms
+'EEVDF.Automatic.forced' depends on axioms: [propext, Quot.sound]
+'EEVDF.Automatic.allForks' depends on axioms: [propext, Quot.sound]
+'EEVDF.Automatic.reachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.splits' does not depend on any axioms
+'EEVDF.Automatic.stable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.separated' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.fromSpread' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.rate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.beatsCap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.pairStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.retry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.warmClocks' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.clocks' does not depend on any axioms
+'EEVDF.Automatic.turns' depends on axioms: [propext]
+'EEVDF.Automatic.certificatePeriod' depends on axioms: [propext]
+'EEVDF.Automatic.rotationNoCap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'EEVDF.Automatic.stationary' depends on axioms: [propext, Classical.choice, Quot.sound]

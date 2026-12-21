@@ -250,4 +250,5 @@ int main(int argc,char **argv){
     case 't':flat(n,atoi(argv[3]),atoi(argv[3]),atoi(argv[4]));break;
     default:abort();
     }
+    return 0;
 }

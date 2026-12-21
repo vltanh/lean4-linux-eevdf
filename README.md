@@ -1,5 +1,13 @@
 # Fairness bounds for Linux EEVDF and its original model
 
+## Can the gap persist without forced migrations?
+
+[Read the paper](paper/automatic_eevdf.pdf) · [Reproduce the calculations and measurements](linux/automatic/README.md) · [Lean proofs](EEVDF/Automatic.lean)
+
+**Yes in a two-CPU model of Linux 6.18.64 with default balancing rules.** The original directed two-worker cycle cannot recur once the workers separate. With three equal workers, a specified timing makes the balancer pull the same worker every 88 ms. It receives half a CPU while each resident receives three quarters. A separate example leaves 26 unpinned workers split 14 and 12 indefinitely, even though 13 on each CPU is feasible.
+
+Run `sh linux/automatic/check.sh`. In separate unpinned live trials on a nine-CPU VM, ten workers showed a gap of over 26 CPU seconds in a minute with no measured migrations. The live trials do not identify the cause or establish that the modeled moving cycle occurs on this machine.
+
 ## Can the pairwise fairness bound be unconditional?
 
 [Read the paper](paper/pairwise_eevdf.pdf) · [Reproduce the proofs, kernel replay and 48 measurements](linux/pairwise/README.md)
@@ -68,6 +76,7 @@ pdflatex -halt-on-error -interaction=nonstopmode eevdf_ams.tex
 
 | File in EEVDF/ | Verified content |
 |---|---|
+| [Automatic.lean](EEVDF/Automatic.lean) | Load estimates, fork choices, stationary splits, balance retries, periodic counts and unbounded differences |
 | [Migration.lean](EEVDF/Migration.lean) | Placement, deadlines, periodic and sparse growth, alternating visits and unequal-load arithmetic |
 | [Pairwise.lean](EEVDF/Pairwise.lean) | Integer tag bounds, forced counts, divergence, fixed group conversion and exact 8 ms corrected cap |
 | [Dynamic.lean](EEVDF/Dynamic.lean) | Equal pair, repeated cycles, interval registers and the finite-roster runnable bound |
@@ -81,4 +90,4 @@ pdflatex -halt-on-error -interaction=nonstopmode eevdf_ams.tex
 | [Vector.lean](EEVDF/Vector.lean) | Fixed-population accounting identity, comparison between cutoffs and elimination of the tag gap |
 | [Turns.lean](EEVDF/Turns.lean) | Linear first-round lag in the separate equal-turn model |
 
-Audit.lean prints the dependencies for 91 declarations. The [recorded audit](audit.txt) uses only standard Lean axioms. The general inequalities use integer scaling and local conditions. The mathematical reductions from continuous time and full scheduling histories to those conditions, limiting lower constructions, and general constant-turn maximum are proved in the paper. The repository contains no formal semantics for Linux C code.
+Audit.lean prints the dependencies for 113 declarations. The [recorded audit](audit.txt) uses only standard Lean axioms. The general inequalities use integer scaling and local conditions. The mathematical reductions from continuous time and full scheduling histories to those conditions, limiting lower constructions, and general constant-turn maximum are proved in the paper. The repository contains no formal semantics for Linux C code.

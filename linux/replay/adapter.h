@@ -55,7 +55,9 @@ enum {SCHED_TUNABLESCALING_NONE,SCHED_TUNABLESCALING_LOG,SCHED_TUNABLESCALING_LI
 #define max(a,b) ((a)>(b)?(a):(b))
 #define clamp(x,lo,hi) min(max((x),(lo)),(hi))
 #define min_t(t,a,b) min((t)(a),(t)(b))
+#ifndef num_online_cpus
 #define num_online_cpus() 9
+#endif
 #define ilog2(x) (31-__builtin_clz(x))
 #define fls(x) ((x)==0 ? 0 : 32-__builtin_clz(x))
 #define mul_u32_u32(a,b) ((u64)(a)*(u64)(b))
