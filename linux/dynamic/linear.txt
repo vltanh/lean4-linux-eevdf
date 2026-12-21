@@ -1,0 +1,1 @@
+1200 exact schedules attain the corresponding weighted upper bound

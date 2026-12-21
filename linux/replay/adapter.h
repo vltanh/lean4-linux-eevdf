@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Single CPU, single leaf, fixed runnable population, ordinary task accounting.
+// Single CPU, single leaf, fixed population, ordinary task accounting.
 typedef uint64_t u64;
 typedef int64_t s64;
 typedef uint32_t u32;
@@ -18,11 +18,11 @@ struct cfs_rq {
     struct rb_root_cached tasks_timeline;
     struct load_weight load;
     unsigned long sum_weight;
-    unsigned nr_queued;
+    unsigned nr_queued,h_nr_runnable;
     s64 sum_w_vruntime;
     u64 zero_vruntime;
 };
-struct rq {struct task_struct *curr;struct cfs_rq cfs; u64 clock; bool scheduled;};
+struct rq {struct task_struct *curr,*donor;struct cfs_rq cfs; u64 clock; bool scheduled;};
 struct sched_statistics;
 struct sched_entity *__pick_root_entity(struct cfs_rq *);
 #define CONFIG_SCHED_HRTICK 1
@@ -59,7 +59,11 @@ enum {SCHED_TUNABLESCALING_NONE,SCHED_TUNABLESCALING_LOG,SCHED_TUNABLESCALING_LI
 #define group_cfs_rq(s) NULL
 #define schedstat_enabled() false
 #define __clear_buddies_next(s) abort()
+#ifdef DYNAMIC
+#include "extra.h"
+#else
 #define dequeue_entities(...) abort()
+#endif
 #define task_throttle_setup_work(...) abort()
 #define dl_server_update(...) abort()
 #define __schedstat_set(...) ((void)0)

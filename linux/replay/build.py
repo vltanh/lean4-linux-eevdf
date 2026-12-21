@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import argparse,os,subprocess,urllib.request
 here=Path(__file__).resolve().parent
-def build(source,output,tick=4000000):
+def build(source,output,tick=4000000, dynamic=False):
     files={}
     for line in (here/'sources.sha256').read_text().splitlines():
         digest,name=line.split()
@@ -28,6 +28,7 @@ def build(source,output,tick=4000000):
                          'include/linux/rbtree_augmented.h','lib/rbtree.c'):
                 out.write('\n#line 1 "'+name+'"\n')
                 out.writelines('\n' if s.startswith('#include') else s for s in files[name])
+            if dynamic: out.write('\n#define DYNAMIC 1\n')
             out.write('\n#include "adapter.h"\n')
             out.write(extract('kernel/sched/sched.h',(148,157)))
             out.write(extract('kernel/sched/core.c',(10331,10358)))
@@ -36,9 +37,13 @@ def build(source,output,tick=4000000):
                                   (1121,1121),(1127,1150),(1242,1279),(1294,1341),
                                   (5315,5421),(5506,5510),(5642,5682),(5693,5708),
                                   (5711,5758),(9115,9146)))
+            if dynamic:
+                out.write(extract(fair,(3768,3790),(5429,5493),(5514,5640),(7054,7083),
+                                      (8913,8918),(8981,9113)))
+        driver=here.parent/'dynamic' if dynamic else here
         subprocess.run([os.getenv('CC','cc'),'-std=gnu11','-O2','-fno-strict-aliasing',
                         '-fwrapv',f'-DTICK_NSEC={int(tick)}UL','-Wall','-Wno-unused-function','-Wno-unused-variable','-Wno-unused-but-set-variable',
-                        '-I',str(here),'-I',str(p),str(here/'run.c'),'-o',str(output)],check=True)
+                        '-I',str(p),'-I',str(here),'-I',str(driver),str(driver/'run.c'),'-o',str(output)],check=True)
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source',type=Path,help='local pinned Linux source root, otherwise download')

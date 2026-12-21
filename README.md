@@ -1,5 +1,13 @@
 # Fairness bounds for Linux EEVDF and its original model
 
+## Fairness when workloads change
+
+[Read the paper](paper/dynamic_eevdf.pdf) · [Proofs, source replay and data](linux/dynamic/README.md)
+
+Two equal tasks can produce a **2 ms shortfall per 8 ms** if the reference follows the runnable tasks observed on Linux. Give the ideal scheduler the same arriving jobs and the shortfall returns to zero every period in that example. The paper gives the exact worst bounds for both comparisons from pairwise service inequalities with any finite number of weights. The Linux-specific sharp examples use one fair leaf and two tasks. The 65 live runs did not reproduce the worst theoretical rate.
+
+Run `sh linux/dynamic/check.sh` to check this study. The fixed-population study below concerns a separate transient lag mechanism.
+
 ## Recurring service lag in Linux 6.18.64
 
 [Read the Linux paper](paper/linux_eevdf.pdf) · [Reproduce the checks](linux/README.md) · [Lean proofs](EEVDF/Linux.lean) · [Source replay](linux/replay/half.csv)
@@ -46,10 +54,12 @@ The last command builds the proofs, checks the axiom inventory, and runs the Pyt
 pdflatex -halt-on-error -interaction=nonstopmode eevdf_ams.tex
 ```
 
-## Formal scope of both studies
+## Formal scope
 
 | File in EEVDF/ | Verified content |
 |---|---|
+| [Dynamic.lean](EEVDF/Dynamic.lean) | Equal pair, repeated cycles, interval registers and the finite-roster runnable bound |
+| [Fluid.lean](EEVDF/Fluid.lean) | GPS last-zero and maximum inequalities, finite-roster and weighted mean certificates |
 | [Linux.lean](EEVDF/Linux.lean) | Fixed-tick 32-peer recurrence, exact range and supporting arithmetic for variable charges and measured service |
 | [Counterexample.lean](EEVDF/Counterexample.lean) | Symbolic three-client recurrence, eligibility, unique decisions, unbounded lag and lateness with arbitrarily small relative error |
 | [Pair.lean](EEVDF/Pair.lean) | Two examples of inherited lag on newly issued unit requests |
@@ -59,4 +69,4 @@ pdflatex -halt-on-error -interaction=nonstopmode eevdf_ams.tex
 | [Vector.lean](EEVDF/Vector.lean) | Fixed-population accounting identity, comparison between cutoffs and elimination of the tag gap |
 | [Turns.lean](EEVDF/Turns.lean) | Linear first-round lag in the separate equal-turn model |
 
-Audit.lean prints the dependencies for 41 declarations. The [recorded audit](audit.txt) uses only standard Lean axioms. The general inequalities use integer scaling and local conditions. The mathematical reductions from continuous time and full scheduling histories to those conditions, limiting lower constructions, and general constant-turn maximum are proved in the paper. The repository contains no formal semantics for Linux C code.
+Audit.lean prints the dependencies for 62 declarations. The [recorded audit](audit.txt) uses only standard Lean axioms. The general inequalities use integer scaling and local conditions. The mathematical reductions from continuous time and full scheduling histories to those conditions, limiting lower constructions, and general constant-turn maximum are proved in the paper. The repository contains no formal semantics for Linux C code.

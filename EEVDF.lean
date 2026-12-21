@@ -6,3 +6,5 @@ import EEVDF.Envelope
 import EEVDF.Population
 import EEVDF.Vector
 import EEVDF.Linux
+import EEVDF.Dynamic
+import EEVDF.Fluid
