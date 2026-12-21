@@ -1,0 +1,12 @@
+m=h=6, sequence, deadline, finish: ('KAAKAAKAAKAAKAAKAAKABBBBBBBK', 24, 28)
+m=h=30: (96, 124)
+small relative error example, m=10000, h=30: (59916, 59944)
+sharpness E = 1/2 lags ['79/62', '229/162']
+sharpness E = 1 lags ['51/31', '151/81']
+sharpness E = 4 lags ['99/31', '349/81']
+sharpness E = 10 lags ['87/31', '637/81']
+Local bound checked at 120,000 dispatch boundaries.
+Tick model, first, min and max at round ends in microseconds: 12160 12000 13280
+KAAKAAKAAKAAKAAKAAKABBBBBBBK
+KAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKAAKABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBK
+861 three-client prefixes matched. 41 two-client examples checked.

@@ -1,0 +1,36 @@
+n0_r1 nice=0 peak=4.1049 at=47 loss=5.8018 i=199 j=235 other=98.6305 maxone=13.7333 count=16 elapsed=138.5981 share=0.0588 lag_start=-3.8571 lag_end=1.9447
+n0_r2 nice=0 peak=4.4469 at=53 loss=6.0804 i=413 j=491 other=103.3674 maxone=10.725 count=16 elapsed=107.8566 share=0.0588 lag_start=-3.9324 lag_end=2.148
+n0_r3 nice=0 peak=4.664 at=46 loss=6.353 i=113 j=162 other=108.0014 maxone=11.1294 count=16 elapsed=109.5957 share=0.0588 lag_start=-3.8844 lag_end=2.4687
+n0_r4 nice=0 peak=3.9951 at=41 loss=4.706 i=450 j=521 other=80.0018 maxone=8.0087 count=15 elapsed=83.0604 share=0.0588 lag_start=-3.2446 lag_end=1.4614
+n0_r5 nice=0 peak=4.3802 at=50 loss=5.6025 i=54 j=117 other=95.2428 maxone=16.1673 count=15 elapsed=97.6883 share=0.0588 lag_start=-2.1256 lag_end=3.4769
+n10_r1 nice=10 peak=4.7227 at=44 loss=5.8823 i=460 j=475 other=15.9925 maxone=4.0313 count=4 elapsed=20.1853 share=0.3678 lag_start=-3.4685 lag_end=2.4138
+n10_r2 nice=10 peak=10.5193 at=242 loss=11.789 i=213 j=242 other=32.0513 maxone=7.5753 count=6 elapsed=34.6883 share=0.3678 lag_start=-1.2697 lag_end=10.5193
+n10_r3 nice=10 peak=7.9632 at=54 loss=10.3434 i=36 j=54 other=28.1212 maxone=4.103 count=7 elapsed=30.4605 share=0.3678 lag_start=-2.3802 lag_end=7.9632
+n10_r4 nice=10 peak=8.4769 at=217 loss=10.3184 i=194 j=217 other=28.0531 maxone=4.0551 count=7 elapsed=30.8736 share=0.3678 lag_start=-1.8415 lag_end=8.4769
+n10_r5 nice=10 peak=8.4549 at=60 loss=10.3138 i=39 j=60 other=28.0408 maxone=4.3759 count=7 elapsed=30.7798 share=0.3678 lag_start=-1.8589 lag_end=8.4549
+n15_r1 nice=15 peak=21.655 at=91 loss=23.0416 i=65 j=91 other=36.0024 maxone=4.5774 count=9 elapsed=39.3208 share=0.64 lag_start=-1.3866 lag_end=21.655
+n15_r2 nice=15 peak=15.3309 at=103 loss=15.3673 i=85 j=103 other=24.0114 maxone=6.0607 count=5 elapsed=25.4891 share=0.64 lag_start=-0.0364 lag_end=15.3309
+n15_r3 nice=15 peak=13.3889 at=115 loss=12.859 i=205 j=222 other=20.0922 maxone=4.1844 count=5 elapsed=24.6723 share=0.64 lag_start=-1.0704 lag_end=12.5178
+n15_r4 nice=15 peak=12.0684 at=584 loss=10.3583 i=90 j=102 other=16.1848 maxone=3.8893 count=7 elapsed=30.1328 share=0.64 lag_start=0.0519 lag_end=11.3008
+n15_r5 nice=15 peak=12.7965 at=127 loss=12.7947 i=107 j=127 other=19.9918 maxone=4.0495 count=5 elapsed=23.1103 share=0.64 lag_start=0.0018 lag_end=12.7965
+n19_r1 nice=19 peak=17.7343 at=195 loss=16.1507 i=176 j=195 other=19.936 maxone=4.009 count=5 elapsed=24.0024 share=0.8101 lag_start=1.5837 lag_end=17.7343
+n19_r2 nice=19 peak=21.8499 at=396 loss=16.4206 i=386 j=396 other=20.2691 maxone=8.8202 count=3 elapsed=21.9764 share=0.8101 lag_start=5.4294 lag_end=21.8499
+n19_r3 nice=19 peak=17.0891 at=180 loss=16.1477 i=164 j=180 other=19.9324 maxone=4.1578 count=5 elapsed=23.7816 share=0.8101 lag_start=0.9414 lag_end=17.0891
+n19_r4 nice=19 peak=21.8605 at=571 loss=19.6466 i=538 j=564 other=24.2512 maxone=4.4792 count=6 elapsed=35.4631 share=0.8101 lag_start=-0.2661 lag_end=19.3805
+n19_r5 nice=19 peak=15.5096 at=192 loss=16.1568 i=175 j=192 other=19.9435 maxone=4.983 count=5 elapsed=22.235 share=0.8101 lag_start=-0.6471 lag_end=15.5096
+nice 0
+   peak min,median,max 3.9951 4.3802 4.664
+   loss min,median,max 4.706 5.8018 6.353
+   other min,median,max 80.0018 98.6305 108.0014
+nice 10
+   peak min,median,max 4.7227 8.4549 10.5193
+   loss min,median,max 5.8823 10.3184 11.789
+   other min,median,max 15.9925 28.0531 32.0513
+nice 15
+   peak min,median,max 12.0684 13.3889 21.655
+   loss min,median,max 10.3583 12.859 23.0416
+   other min,median,max 16.1848 20.0922 36.0024
+nice 19
+   peak min,median,max 15.5096 17.7343 21.8605
+   loss min,median,max 16.1477 16.1568 19.6466
+   other min,median,max 19.9324 19.9435 24.2512

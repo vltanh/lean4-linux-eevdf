@@ -1,0 +1,24 @@
+import EEVDF
+#print axioms EEVDF.Three.wellFormed
+#print axioms EEVDF.Three.recurrence
+#print axioms EEVDF.Three.untouched
+#print axioms EEVDF.Three.violation
+#print axioms EEVDF.Three.arbitrarilyBad
+#print axioms EEVDF.Three.smallRelative
+#print axioms EEVDF.Bound.residual
+#print axioms EEVDF.Bound.guardOfPending
+#print axioms EEVDF.Bound.invariant
+#print axioms EEVDF.Bound.budget
+#print axioms EEVDF.Bound.weighted
+#print axioms EEVDF.Bound.short
+#print axioms EEVDF.Pair.ahead
+#print axioms EEVDF.Pair.behind
+#print axioms EEVDF.Turns.linear
+#print axioms EEVDF.Bound.tagRange
+#print axioms EEVDF.Bound.current
+#print axioms EEVDF.Bound.lateness
+#print axioms EEVDF.Population.two
+#print axioms EEVDF.Population.three
+#print axioms EEVDF.Bound.accounting
+#print axioms EEVDF.Bound.compareCutoffs
+#print axioms EEVDF.Bound.blend

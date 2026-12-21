@@ -1,0 +1,1022 @@
+\documentclass[11pt,reqno]{amsart}
+\usepackage[letterpaper,margin=1.13in,headheight=14pt]{geometry}
+\usepackage{amssymb,booktabs}
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue,
+  pdftitle={Sharp service bounds for EEVDF with early completion}]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\lag}{L}
+\newcommand{\ee}{\mathrm e}
+\newcommand{\pos}[1]{(#1)_{+}}
+\newcommand{\ceil}[1]{\left\lceil#1\right\rceil}
+\newcommand{\floor}[1]{\left\lfloor#1\right\rfloor}
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\begin{document}
+\title[Sharp service bounds for EEVDF]{Sharp service bounds for EEVDF\\ with early completion}
+\date{December 21, 2026}
+\subjclass[2020]{Primary 68M20. Secondary 68Q25, 90B35}
+\keywords{Proportional sharing, virtual deadlines, fair scheduling, lag, EEVDF}
+\begin{abstract}
+Can one task fall far behind its fair share because another task finishes
+early? Under the EEVDF recurrence of Stoica and coauthors, a single early
+completion suffices. Three equally weighted tasks can force an arbitrarily
+large delay for a task that always asks for and uses exactly one quantum.
+The relative error in the only inaccurate request can tend to zero. This
+contradicts the individual fairness and completion guarantees stated at
+RTSS 1996. We give sharp replacements. If the short task has share $f$,
+the quantum is $q$, and each other request leaves at most $E$ unused,
+the exact supremum of its service shortfall is $q+fE$ for four or more
+tasks. We determine the different answers for two and three tasks and
+the exact worst lateness even with an inaccurate history of the affected task.
+A separate analysis gives the exact peak lag in a model of turns that run
+past their nominal slice. We compare that model with Linux measurements.
+\end{abstract}
+\maketitle
+
+\section{Introduction}
+Imagine three tasks sharing one processor equally. One always asks for
+one unit of time. The other two initially ask for thirteen and fourteen.
+The first of these uses all thirteen. The second needs just one and
+immediately submits short requests. Under the published scheduling rule,
+the short task's eighth request, due at time 24, starts at 27 and finishes
+at 28. It has received seven units when its fair share is nine.
+There is no change of weights, arrival, departure, or tie to explain
+the discrepancy.
+
+The algorithm is Earliest Eligible Virtual Deadline First (EEVDF).
+Its designers explicitly allow a request to take several turns and to use
+less service than announced \cite[Sec.~4, (12)]{rtss}. The stated benefit of
+allowing different request lengths was that each client could set its own
+balance between overhead and allocation accuracy
+\cite[Sec.~6, after Theorem~2]{rtss}. The example exposes a cost imposed on
+another client. A refund changes which deadline comes next. Several new
+requests can then outrank a short task that has already waited until its
+deadline.
+
+\subsection{Main results}
+A quantum is a maximum turn of length $q$. Lag is ideal cumulative service
+minus actual service. Positive lag measures the amount still owed.
+For a fixed population of $N$ clients, give a distinguished client $K$
+share $0<f<1$ and cap all its announcements at $q$. Suppose each other
+request leaves at most $E\ge0$ of its announcement unused. Our sharp
+worst-case lags, over all remaining positive shares and request streams,
+are
+\begin{equation}\label{eq:table}
+ \sup \lag_K =
+ \begin{cases}
+ q\max\{f,1-f\},&N=2,\\
+ \max\{q,f(q+E)\},&N=3,\\
+ q+fE,&N\ge4 .
+ \end{cases}
+\end{equation}
+These are suprema over time, including limits at dispatch boundaries.
+The distinction matters. With two clients the one-quantum guarantee
+survives. Three suffice to break it. Four realize the full worst case in
+the limit for every $f$ and $E$. For three equal clients and one error the sharp leading term is $E/6$
+as $E/q$ grows. More generally Theorem~\ref{th:vector} determines this
+coefficient for any fixed weights with at least three clients.
+In the last line of \eqref{eq:table}, a single inaccurate peer request suffices even under an arbitrarily small positive relative
+error cap. Exact short requests for $K$ suffice in all three regimes.
+
+We prove a more general bound for changing membership by tracking the
+service that could still be given to requests due by a chosen virtual
+time. For a fixed population it gives sharp bounds in terms of the
+current request and the largest prior errors on each side. In particular,
+if $K$ always uses what it requests, the supremum of its lateness for
+$N\ge4$ is $q+E$, for any fixed positive request size and share.
+No sum over the number of early completions is needed.
+
+\subsection{Scope and historical claim}
+In \cite[Sec.~6]{rtss}, Theorem~1 bounds completion and lag while overdue,
+Theorem~2 uses the current request length for both sides of a lag
+interval, and the displayed corollary after Theorem~3 imposes a size
+cap on the individual client. The earlier report
+\cite[Sec.~6]{tr} uses the maximum of that client's lengths.
+The counterexample concerns the recurrence allowing early completion.
+When \emph{everyone} announces at most $q$, the one-quantum guarantee
+in the overview of \cite[Sec.~6]{rtss} holds. Our proof recovers it.
+The system-wide upper bound in Theorem~3 also survives under the
+departure rules specified below.
+
+Goddard and Tang \cite[Sec.~4]{gt} already challenged Theorem~1 in the
+context of changing membership and recomputed weights. We therefore
+make no priority claim for the general observation that the passage
+requires correction. Our question concerns fixed weights, a fixed population
+and one inaccurate request. Section~\ref{sec:prior} records the evidence
+and limits of the priority search.
+
+Linux uses an EEVDF scheduler \cite{docs}. Its source discusses the
+steady lag inequality, but its rule for renewing a slice differs from
+the recurrence at issue. Sections~\ref{sec:tick} and~\ref{sec:data} treat
+turns that exceed a nominal slice separately. The counterexample to
+the paper does not establish a violation of any Linux interface guarantee.
+
+\section{Requests and service}
+A unit-speed server has active clients of weights $w_i>0$, constant
+during each active spell. Let $W$ denote their total weight. With a fixed
+population starting at time zero, $V=t/W$, $f_i=w_i/W$, and actual
+service $S_i$ gives
+\[
+ v_i=S_i/w_i,\qquad \lag_i=w_i(V-v_i)=f_it-S_i .
+\]
+In an active spell starting at virtual time $A_i$, $S_i$ counts service
+in that spell and $v_i=A_i+S_i/w_i$. Between changes $V$ advances at
+rate $1/W$. We use the latter definition of lag, $w_i(V-v_i)$, also
+after the redistribution described below.
+
+Each client has one pending request. At issue its virtual eligibility tag
+$e_i$ and deadline tag $d_i$ are
+\begin{equation}\label{eq:tags}
+ e_i=v_i,\qquad d_i=e_i+r_i/w_i .
+\end{equation}
+An announcement $r_i>0$ results in actual use $0<u_i\le r_i$. On each
+decision choose a request of minimum $d_i$ among those with $e_i\le V$.
+Ties may be settled arbitrarily. Service lasts at most $q$ and stops on
+completion. Our examples always use the smaller of $q$ and remaining
+actual use. The head keeps both tags across turns. The next request is
+issued immediately upon completion and has
+\begin{equation}\label{eq:actual}
+ e'_i=e_i+u_i/w_i,\qquad d'_i-d_i=(r'_i-(r_i-u_i))/w_i .
+\end{equation}
+These are (7)--(12) of \cite{rtss} in virtual coordinates. Thus $v_i$
+can advance while $e_i$ stays fixed. At every observation
+$A_i\le e_i\le v_i\le d_i$. For a fixed population the real deadline is
+$Wd_i$. We assume work conservation and finitely many events in each
+bounded interval.
+
+For the changing-population result we allow zero-lag entries at decision
+boundaries. On a selected client's final turn it may leave with
+nonnegative lag $\ell$ just after service. For a nonempty set of survivors
+apply \cite[(14)]{rtss},
+\begin{equation}\label{eq:jump}
+ V^+=V^-+\ell/(W-w_i).
+\end{equation}
+A selected zero-service dummy for deferred exit is also allowed.
+An empty system may restart. The total lag stays zero, so some client has
+$v_i\le V$ and is eligible whenever work is pending. The redistributed
+clock counts transferred credit. The unadjusted integral of shares need
+not equal this clock after a positive-lag exit. We exclude changes to a
+live weight and spontaneous removal of a waiting head. All counterexamples
+and sharpness constructions use a fixed population throughout.
+
+\section{A forced violation}\label{sec:forced}
+\begin{theorem}\label{th:bad}
+Let $q=1$, let $m\ge h\ge4$ be integers, and give three clients equal
+unit weights. Client $K$ always requests one. Client $A$ first requests
+$2m+1$ and then units. Client $B$ first requests $2m+2$, uses
+$2(m-h)+1$, then requests $h$ units one at a time and subsequently
+requests twos. All other requests are used in full.
+With $a=2m+1-h$, the next request of $K$ after $a$ units of service
+has deadline $3a+3$, starts at $3a+h$, and finishes at $3a+h+1$.
+The lag at its start is $h/3$. Every selection through that start is strict.
+\end{theorem}
+\begin{proof}
+Write words in dispatch order. The forced prefix is
+\begin{equation}\label{eq:word}
+ (KAA)^m\,KAB\,(KBB)^{m-h}\,B^h\,K .
+\end{equation}
+At $3j$ for $0\le j<m$, $K$ has tag $j+1$ for its deadline and is
+eligible. Its next head is ineligible for two turns. Both go to $A$,
+whose initial deadline beats $B$'s. At $3m$ the same comparison puts
+$K$ first. Then $A$ finishes. Both are ineligible at $3m+2$, so $B$
+receives its first turn. In the next $m-h$ triples $K$ again gets the
+first turn, and $A$ remains ineligible. The initial request of $B$
+finishes at $3a$. The service vector in order $K,A,B$ is
+$(a,2m+1,a-h)$.
+
+Now $B$ presents deadlines $a-h+1,\ldots,a$, each eligible and
+strictly earlier than $a+1$. The new eligibility tag of $A$ is $a+h$,
+above $V$ throughout this burst. The following deadline of $B$ is
+$a+2$, so $K$ runs. Subtraction gives
+\[
+ \lag_K(3a+3)=1,\quad \lag_K(3a+h)=h/3,\quad
+ F_K-(3a+3)=h-2 .\qedhere
+\]
+\end{proof}
+For $m=h=6$ this gives the 28 decisions in the introduction.
+For $m=h^2$, the only relative error $(2h+1)/(2m+2)$ tends to zero,
+and the absolute error grows. The overdue lag exceeds one on a nonempty
+open interval. Thus even a non-strict reading of the published completion
+and lag claims fails. This includes both parts of Theorem~1, the upper
+side of Theorem~2 and the client-specific corollary in \cite{rtss},
+and Lemma~3 and the individual upper bounds (35), (41), (42)
+of \cite{tr}. At the real deadline itself lag equals one, which also
+matters if (35) is read only at deadlines.
+
+\paragraph{Every actual request can take one unit.}
+Take $m=h$, replace $A$ by $2h+1$ unit-weight clients and give both $K$
+and $B$ weight $2h+1$. Only the first announcement of $B$ exceeds one.
+Multiply virtual tags by $2h+1$. A fresh replacement has deadline $2h+1$
+and a served one is ineligible until that tag. They fill the $A$ positions
+in any order. At the last $K$ there may be a tie, which can only increase
+the wait. Thus the distinction between a cap on announcements and a cap
+on actual work is essential.
+
+\paragraph{Where the published proof loses information.}
+In the proof of Lemma~3 of \cite{tr}, the discussion leading to (31) and
+the argument just after it partition work by deadlines and use the next
+request's deadline to exclude further service. The chronological order
+of requests need not be their deadline order. Here $B$ moves from
+$2m+2$ to $a-h+1$. A client carrying a deadline beyond the cutoff can
+supply earlier work after its current turn. The example needs no ties. Our replacement charges the residual work at a crossing directly.
+
+\begin{proposition}\label{prop:two}
+Even two clients suffice to invalidate either side of a bound that uses
+only the current request length while pending.
+\end{proposition}
+\begin{proof}
+Take unit weights, $q=1$ and first announcements $n,n+1$, with $n\ge4$.
+Continue both streams with units. The first client uses $n$ and receives
+the first $n$ turns. Its new unit head is pending and ineligible at time
+$n$, with lag $-n/2$. This example permits exact use throughout.
+Alternatively the second client uses only one in its first request.
+It starts at $n$ and has lag $(n-1)/2$ at $n+1$ when its unit successor
+is already eligible and overdue.
+\end{proof}
+The lower-side observation concerns the literal pending-request language
+of Theorems~2 and~3 in \cite{rtss}. A new head can wait before
+eligibility, as explicitly contemplated by \cite[(7)]{rtss}.
+From eligibility onward the current-length lower bound holds.
+The historical lower bound in \cite[(35)]{tr} is unaffected.
+
+\section{A service bound from a virtual deadline cutoff}\label{sec:bound}
+
+Fix a live client $K$ and an observation in its current spell. Let $D$
+be the largest deadline tag of $K$ in the spell through that observation,
+including the current head. At completion we can observe the old head
+just before renewal. Set
+\[
+ b=w_K(D-v_K),\qquad P=\sum_{i\ {\rm active},\, A_i\le D} w_i,\qquad
+ g=w_K/P .
+\]
+Let $H>0$ bound $\min\{r,q+r-u\}$ for each peer request, including
+requests before $K$'s present spell. One can take $H=q+E$ if each
+such request leaves at most $E$ unused. A sharper choice is possible
+when requests are short. A zero-service dummy has zero residual.
+Only peer turns with deadline above $D$ will need the bound.
+
+\begin{theorem}\label{th:potential}
+For the fixed and changing populations described in Section~2,
+\begin{equation}\label{eq:bound}
+ b+P(V-D)<H,\qquad
+ \lag_K<(1-g)b+gH .
+\end{equation}
+If $K$'s current request has size $r$ and has received $y$ units,
+and $B$ bounds its own earlier unused amounts in this spell, then
+\begin{equation}\label{eq:b}
+ r-y\le b\le\max\{r,B\}-y .
+\end{equation}
+In particular, when $K$'s announcements never exceed $q$, we have
+$\lag_K<q+gE$.
+\end{theorem}
+\begin{proof}
+For every active head define
+\[
+ z_i=\begin{cases}
+ v_i,&d_i\le D,\\
+ \max(D,A_i),&d_i>D,
+ \end{cases}
+ \qquad
+ \Phi=\sum_i w_i(V-z_i).
+\]
+We show $\Phi<H$ up to the observation. At the empty state it is zero
+and each entry adds a nonpositive term. At every relevant decision
+either the selected deadline is at most $D$ or $V<D$. Indeed before the
+spell begins $V\le A_K<D$ for a positive first request. During the
+spell a head of $K$ with deadline at most $D$ would be eligible if
+$V\ge D$.
+
+Write $J$ for the selected client and $X$ for service on the turn.
+First suppose $J$ stays. The clock increment contributes $X$ to $\Phi$.
+If $d_J\le D$, its old $z_J$ is $v_J$ and its new $z_J$ is at least
+$v_J+X/w_J$, since the latter is at most $d_J$. Thus $\Phi$ cannot grow.
+
+If $d_J>D$, we have $V<D$ at the decision. Each other term is
+nonpositive. Indeed a head due by $D$ must be ineligible, and a later
+head has $z_i\ge D$. If $J$ retains a deadline above $D$, its new
+cutoff coordinate is also at least $D$. The resulting sum is strictly
+below $X\le\min(r_J,q)\le H$. Otherwise the late request just completed.
+Writing $v_J$ for the value before service, the new sum is at most
+\[
+ X+w_J(V-v_J-X/w_J)=w_J(V-v_J)
+   < w_J(d_J-v_J)=X+r_J-u_J\le H .
+\]
+The last inequality uses both $X\le q$ and $X\le u_J$.
+This argument also handles a partial turn observed before renewal.
+
+For an exit, combine the clock advance and \eqref{eq:jump}. If $U$ is the
+final clock, then
+\[
+ (W-w_J)(U-V)=X+\ell=w_J(V-v_J).
+\]
+When $d_J\le D$, the change of the survivor sum exactly compensates for
+the deleted term. When $d_J>D$, use the same nonpositive survivor sum
+and the same strict residual estimate. This proves the invariant.
+
+At the observation $K$ contributes $b+w_K(V-D)$. Each other client
+with $A_i\le D$ contributes at least $w_i(V-D)$, and later entrants
+contribute nonnegatively. Consequently $b+P(V-D)\le\Phi<H$ even if
+$V<D$. Substitution of $\lag_K=b+w_K(V-D)$ gives \eqref{eq:bound}.
+The current tag contributes $r-y$ to the maximum defining $b$.
+Every previous tag contributes at most the unused amount of its request
+minus $y$, because later service only reduces that difference.
+This proves \eqref{eq:b} and the last assertion.
+\end{proof}
+
+\begin{corollary}[Fixed population]\label{cor:fixed}
+Let $K$ have share $f$. Put $M=\max\{r,B\}$. For a pending request of
+size $r$ and use $u$, with real deadline $d$ and completion time $F$,
+\begin{align}
+ \lag_K&<(1-f)(M-y)+fH,\label{eq:static}\\
+ F-d&<H+\frac{1-f}{f}\pos{B-r}-(r-u).\label{eq:finish}
+\end{align}
+If $K$'s deadline tags never decrease, $M$ can be replaced by $r$
+and the positive part in \eqref{eq:finish} by zero.
+\end{corollary}
+\begin{proof}
+Here $P=W$. Use \eqref{eq:bound} and \eqref{eq:b}, then evaluate at
+completion using $\lag_K(F)=f(F-d)+r-u$. A finite pending request
+cannot remain unfinished indefinitely, since its right side in
+\eqref{eq:static} stays bounded whereas its lag would diverge.
+For nondecreasing tags $D=d_K$.
+\end{proof}
+
+\paragraph{The opposite direction.}
+For fixed shares let $U_K$ bound actual request sizes of $K$ through
+the observation. Then
+\begin{equation}\label{eq:lower}
+ \lag_K\ge -(1-f)U_K .
+\end{equation}
+At a request's first service its lag is nonnegative by eligibility.
+Each unit it receives decreases lag by $1-f$, while waiting increases it.
+Before first service of a new request use the previous completion bound.
+Equality is possible by scheduling a whole first request of size $U_K$
+ahead of peers with later initial deadlines.
+With changing membership the same argument gives $\lag_K>-U_K$ for
+positive $U_K$, since a positive amount of service takes positive virtual
+time and jumps only increase lag. Hence when all announcements are
+bounded by $R_*$, the global upper bound $\max(R_*,q)$ and historical
+lower bound $-R_*$ both hold, with strict inequalities. Use $H=R_*$
+in \eqref{eq:bound} for positive $R_*$. In fact the upper bound is then
+$R_*$ even if $q>R_*$.
+
+\paragraph{When the one-quantum argument works.}
+In the fixed model, if peers' successive deadline tags never decrease,
+a head above $D$ cannot cross down. In the invariant proof only the
+single-turn bound $H=q$ is needed. A sufficient condition on every
+successive pair is $r'\ge r-u$ by \eqref{eq:actual}. This is automatic
+for exact use. Another way to obtain a uniform guarantee for all clients
+is to split announcements into requests of size at most $q$, issuing
+the next part only if work remains. This changes which deadlines compete
+and may require extra scheduling work.
+
+\section{Sharpness for prescribed share and request history}\label{sec:sharp}
+\begin{theorem}\label{th:sharp}
+Fix $0<f<1$, $q>0$, $E,B\ge0$, and $0<u\le r$. Range over fixed
+populations of $N\ge4$ clients with share $f$ for $K$. Bound unused peer
+service per request by $E$ and earlier unused service of $K$ per request
+by $B$. For a target request $(r,u)$ of $K$ the exact suprema of
+lag while pending and of lateness are respectively
+\begin{equation}\label{eq:both}
+ (1-f)\max\{r,B\}+f(q+E),\qquad
+ q+E+\frac{1-f}{f}\pos{B-r}-(r-u).
+\end{equation}
+The same examples approach both values. Only one peer need err, and
+the relative error on its one inaccurate request can be required to be
+arbitrarily small. If $B\le r$, $K$ needs no earlier error.
+\end{theorem}
+\begin{proof}
+The upper bounds follow from Corollary~\ref{cor:fixed}.
+Scale $q$ and $W$ to one. Write $H=1+E$. We describe four clients
+$K,A,B_0,C$ and use $B_0$ for the peer that may finish early. Let
+$\epsilon>0$ tend to zero. If $B>r$, set $\eta=\epsilon$ and $R=B+\eta$.
+Otherwise set $\eta=0$ and $R=r$. Choose any positive integer $n$, allowed
+to tend to infinity. Choose $T$ sufficiently large after fixing the other
+parameters. Define
+\[
+ \alpha=\epsilon,\quad \beta=\frac{n+E-\epsilon}{T},\quad
+ h=\alpha+\beta,\quad c=1-f-h,\quad
+ \lambda=\min(1,R/f),\quad \delta=h\lambda/2 .
+\]
+The four weights in the stated order are $f,\alpha,\beta,c$. Take
+$\epsilon$ small and $T$ large enough that all are positive and
+\begin{equation}\label{eq:order}
+ T+R/f < T+\frac{H-\epsilon-\delta}{\alpha}
+          <\frac{n+E}{\beta}=T+\frac{\epsilon}{\beta}.
+\end{equation}
+Indeed the middle increment tends to a quantity of order $1/\epsilon$
+as $T$ grows, while the last increment is unbounded for fixed
+$\epsilon,n$. Require also $\beta<\epsilon$, $\epsilon<R/f$, and
+$2\epsilon<E$ when $E>0$.
+
+\smallskip
+\noindent The requests are as follows. All lengths not explicitly
+qualified are used exactly.
+\begin{itemize}
+\item[$\circ$] $K$ first receives $fT$ work in pieces of size at most one.
+Choose $fT$ integral, and use units. At tag $T$, if $\eta>0$, it
+announces $R$ and uses $\eta$. It then issues the target $(r,u)$.
+When $\eta=0$ the target is issued directly at $T$.
+\item[$\circ$] $A$ has one initial request of length
+$\alpha T+H-\epsilon-\delta$, with deadline the middle tag in
+\eqref{eq:order}.
+\item[$\circ$] $B_0$ announces $n+E$ and uses $n$. If $E>0$ it then receives
+$E-2\epsilon$ in exact pieces of size at most one.
+\item[$\circ$] $C$ first receives $cT$ in pieces of size at most one, the last
+of length $c$. Its next request has length $c(R/f-\epsilon)$.
+\end{itemize}
+Continue the streams with units. In particular, after the displayed
+work of $B_0$ its next deadline exceeds $T+R/f$ for sufficiently large
+$T$, since $(n+E-2\epsilon+1)/\beta>T+R/f$.
+The next deadline of $C$ after its extra request also exceeds $T+R/f$.
+
+\paragraph{Forcing the last turn of the long request.}
+Consider the instant $t$ at which $B_0$ starts its $n$th turn. The work
+available before that turn, excluding the heads of $K,C$ released at
+virtual time $T$, totals
+\[
+ fT+cT+(\alpha T+H-\epsilon-\delta)+(n-1)=T-\delta .
+\]
+No successor of $A$ is eligible by $T$. Thus $t\le T-\delta$,
+as the clock cannot reach $T$ first. Client $A$ must have finished its
+first request because its deadline beats that of $B_0$ and it remains
+eligible. Any unfinished preliminary work of $K,C$ must be ineligible.
+For either such client $i$, its service exceeds $w_it$, so the work
+remaining up to $w_iT$ is less than $w_i(T-t)$. Consequently
+\[
+ T-\delta-t <(1-h)(T-t),\qquad T-t<\lambda/2 .
+\]
+But the last preliminary requests of $K,C$ are eligible by $T-1$.
+Hence both have finished and $t=T-\delta$.
+
+\paragraph{The burst and the limit.}
+Set $Z=H-2\epsilon$ when $E>0$ and $Z=1$ otherwise.
+Immediately after the last initial turn of $B_0$ the clock exceeds $T$. When there
+is further catch-up work its last tag is
+$(n+E-2\epsilon)/\beta<T$. Thus $B_0$ receives $Z$ in total starting
+at $T-\delta$. Then $C$ runs for $c(R/f-\epsilon)$, beating $K$'s
+tag by $\epsilon$. The next head of $K$ now runs. If $\eta>0$
+the target follows it immediately, since its tag $T+(\eta+r)/f$
+is below $T+R/f$. It completes without interruption. At the target's
+start $t_*$,
+\begin{align*}
+ t_* &= T-\delta+Z+c(R/f-\epsilon)+\eta,\\
+ \lag_K(t_*)&=f[Z+c(R/f-\epsilon)-\delta]-(1-f)\eta.
+\end{align*}
+This tends to $fH+(1-f)\max\{r,B\}$. Since
+$F-d=(\lag_K(t_*)-r)/f+u$, the second limit follows too.
+The relative error is $E/(n+E)$. Splitting $A$ proportionally into any
+number of clients with identical first deadline preserves the proof and
+gives each $N>4$.
+\end{proof}
+
+\begin{corollary}\label{cor:only}
+For $r=u=q$, $B=0$, the supremum $q+fE$ still holds over finite
+populations when every announcement except one is at most $q$.
+Alternatively every \emph{actual} request can be at most $q$.
+\end{corollary}
+\begin{proof}
+In the preceding proof split $A$ into sufficiently many equal copies
+with first lengths at most one. Split $C$ into copies of weights $c_i$
+summing to $c$, each with extra request $c_i(R/f-\epsilon)\le1$.
+Give each preliminary work $c_iT$ ending with a piece of size $c_i$.
+The same inequality for unfinished work applies after summing over
+copies. Subsequent unit heads have deadlines beyond $T+R/f$.
+Only the first announcement of $B_0$ may exceed one. Choosing $n=1$
+also caps its actual use. In this last version the relative error is
+$E/(1+E)$ in scaled units.
+\end{proof}
+
+\section{Two, three, and four clients}\label{sec:number}
+The following refinement also covers a prescribed vector of shares.
+Normalize $W=1$. Write $g_1\le g_2$ for the two smallest peer shares,
+counting multiplicities. If there is only one peer use $g_1$ alone.
+
+\begin{lemma}\label{lem:vector}
+If $K$ announces at most $q$ and unused peer amounts are at most $E$,
+then
+\[
+ \lag_K\le\max\{(1-f)q,\ (1-g_1)q,\ (1-g_1-g_2)q+fE\},
+\]
+with the last term omitted for a single peer.
+\end{lemma}
+\begin{proof}
+Fix the observation and its cutoff $D$ as before. Write $c=S_K(t)$
+for the final service of $K$. Thus $fD\le c+q$. At earlier times define
+a peer coordinate $C_i$ to be $w_i D$ for a head due by $D$ and $S_i$
+otherwise. Always $S_i\le C_i$. We bound
+\[
+ G=f\sum_{i\ne K} C_i-(1-f)c .
+\]
+At the observation $G\ge\lag_K$ by conservation. Initially and whenever
+all $C_i\le w_iD$, $G\le(1-f)q$. A turn of $K$ leaves $G$ unchanged,
+and a peer turn due by $D$ cannot increase it.
+
+Suppose instead that peer $J$ with weight $g$ wins at $s$ with deadline
+above $D$. Then $fs<S_K(s)\le c$ and the peers together have service at
+most $(1-f)s$. For a peer other than $J$ due by $D$ the excess
+$C_i-S_i$ is at most $w_i(D-s)$ by ineligibility. Let $p$ be the sum
+of the weights of these early peers. If $J$ stays above $D$, its
+coordinate gains at most $X=q$. If it crosses to a deadline at most
+$D$, its gain is at most $X=q+E$ by the final-turn residual estimate.
+Thus after the turn
+\[
+ G\le f[(1-f)s+p(D-s)+X]-(1-f)c\le pq+fX .
+\]
+For the first case $p\le1-f-g$. In the crossing case either all
+coordinates are bounded by their $w_iD$ or some other peer has
+$C_i>w_iD$ and contributes nothing to $p$. Then
+$p\le1-f-g_1-g_2$. These alternatives give the three terms.
+\end{proof}
+
+\begin{theorem}\label{th:count}
+Equation \eqref{eq:table} holds for every $q>0$, $E\ge0$ and $0<f<1$.
+The two-client supremum permits equality for some parameters.
+\end{theorem}
+\begin{proof}
+Use $W=q=1$, $H=1+E$. Theorem~\ref{th:sharp} with $r=u=1$, $B=0$
+and Theorem~\ref{th:potential} settle $N\ge4$. For two clients,
+$g_1=1-f$. For three, $g_1+g_2=1-f$. Lemma~\ref{lem:vector}
+therefore gives both remaining upper bounds.
+
+\paragraph{Two clients.}
+Let $K$ ask for one, and its peer for $(1-f)/f$. The deadlines tie.
+Serving the peer first gives lag $1-f$ for $K$.
+For the other limit, let $K$ start with a small exact request $\epsilon$
+followed by one, and the peer with one. Client $K$ runs first and is then
+ineligible. The peer runs a full turn. The lag is $f-(1-f)\epsilon$.
+
+\paragraph{Three clients, the limit one.}
+Take $T=1/f$ and weights $f,c=1-f-\epsilon,\epsilon$.
+Client $K$ requests units. The second client asks for $cT$ and then
+$c(T-\epsilon)$, and the third for one. The first two initial requests
+are eligible from zero and due at $T$. They finish by
+$(1-\epsilon)T<T$, and neither successor is eligible at that time.
+The third client runs for one, after which the second client's
+deadline $2T-\epsilon$ beats $2T$. Its execution gives $K$ lag
+$f[1+c(T-\epsilon)-\epsilon T]$, tending to one.
+
+\paragraph{Three clients, the limit $fH$.}
+Let $fT$ be integral and large, put $\beta=(H-\epsilon)/T$,
+$\alpha=1-f-\beta$, and use weights $f,\alpha,\beta$. Client $K$
+asks for units, $A$ asks for $(1-f)T-\epsilon$ followed by a request of
+length $2T$, and $B_0$ announces $H$ and uses one. When $E>0$, it then
+requests and uses $E-2\epsilon$. Choose $\epsilon$ sufficiently small,
+and $T$ large enough that
+\[
+ T< T+(H-2\epsilon)/\alpha < H/\beta .
+\]
+Before $B_0$ first runs, the first request of $A$ must finish.
+The remaining preliminary work of $K$ up to $fT$, if positive at
+that selection time $s$, is strictly less than $f(T-s)$ by
+ineligibility. Hence $T-\epsilon-s\le f(T-s)$ and
+$T-s\le\epsilon/(1-f)<1$. The final preliminary unit was eligible by
+$T-1$, so it has finished and $s=T-\epsilon$. As in the preceding
+construction $B_0$ now receives $Z$ uninterrupted, where $Z=H-2\epsilon$
+if $E>0$ and $Z=1$ otherwise. Indeed its recovery deadline, if present,
+is below $T$. This gives $\lag_K=f(Z-\epsilon)\to fH$.
+\end{proof}
+
+\section{The cost of one error at fixed weights}\label{sec:one}
+There is an additional restriction on what a single peer can do.
+A large refund requires both an overestimate and a client that has
+already received the missing service. Comparing the budget at two
+cutoffs quantifies this restriction.
+
+\begin{theorem}\label{th:vector}
+Fix the entire vector of shares and normalize $W=1$. Let $K$ have share
+$f$ and requests at most $q$. One distinguished request of peer $J$
+of share $g$ leaves at most $E$ unused. All other peer errors are
+bounded by $E_2\le E$. Put $a=1-f-g$ and
+$C=(aE+gE_2)/(1-f)$. Then
+\begin{equation}\label{eq:vector}
+ \lag_K<q+f C .
+\end{equation}
+If $K$ uses every request in full, its lateness is below $q+C$.
+For $a>0$ and $E_2=0$, as $E/q\to\infty$ with the weights fixed,
+\[
+ \sup \lag_K=\frac{fa}{1-f} E+O(q),\qquad
+ \sup(F-d)=\frac{a}{1-f} E+O_f(q).
+\]
+The second supremum is for exact $K$. For three equal clients the
+coefficients are $1/6$ and $1/2$.
+\end{theorem}
+\begin{proof}
+Take the cutoff $D$ of Theorem~\ref{th:potential}.
+By conservation its potential at any time has a second expression
+\[
+ \Phi_D=\sum_{i:\,d_i>D}(S_i-w_iD).
+\]
+Except on the distinguished request's crossing turn, the proof of
+Theorem~\ref{th:potential} either does not increase $\Phi_D$ or places
+it below $q+E_2$. We show that immediately after such a crossing its
+value $P'$ is below $q+C$.
+
+Let the old tag of $J$ be $D'=D+x$ with $x>0$, and let $s$ be the start
+of its last turn. The residual estimate, using $s<D$, gives
+\[
+ P'\le gs-S_J(s)<q+E-gx .
+\]
+On the other hand at cutoff $D'$ the distinguished request has never
+been late in tag order. Up to $s$ the cutoff argument gives
+$\Phi_{D'}(s)<q+E_2$, since a head of $K$ is always due by $D'$.
+In the displayed sum for $\Phi_{D'}(s)$, neither $K$ nor $J$ occurs.
+Both are likewise absent from $P'$ at cutoff $D$ after the crossing.
+Each remaining summand increases by at most $w_i x$ on lowering
+the cutoff, including a newly counted head because $S_i\le w_i d_i$.
+Hence $P'<q+E_2+a x$. Multiply the two strict bounds by $a$ and $g$
+respectively and add. This eliminates $x$ and yields $P'<q+C$.
+Use \eqref{eq:bound} for the lag and take $b=0$ at exact completion
+with nondecreasing tags for the lateness bound.
+
+For sharp leading terms set $q=1$, $E_2=0$, $C=aE/(1-f)>3$.
+Choose $0<\delta<1-f$ and a large $T$ with $fT$ integral. Put
+\[
+ n=\ceil{gT-C}+1,\qquad y=gT-n,\qquad
+ U=T+(y+1-\delta)/a.
+\]
+Then $n\ge1$, $C-2<y\le C-1$ and $T<U<(n+E)/g$. The last inequality
+follows from $(a+g)y+g(1-\delta)<aE$.
+Client $K$ requests units. Every peer other than $J$ requests
+$w_iU$ followed by $2/f$. Client $J$ announces $n+E$, uses $n$, then
+requests $y$ and subsequently $2/f$. All remaining uses are exact.
+
+Before the $n$th turn of $J$ the other peers must have completed their
+first requests, which are due earlier and eligible from zero.
+Preliminary work through that point totals
+$fT+aU+n-1=T-\delta$. If the last initial turn starts at $s$, then
+$T-\delta-s\le f(T-s)$ by ineligibility of any unfinished preliminary
+work of $K$. Hence $T-s<1$, so that work has finished and $s=T-\delta$.
+The next head of $J$ is eligible after this turn and due at $T$.
+It runs for $y$ before the next unit of $K$. At the latter's start
+$\lag_K=f(1+y-\delta)$, and it finishes $2+y-\delta-1/f$ late.
+Both achieve the asserted leading terms. Taking $T$ arbitrarily large
+also makes $E/(n+E)$ arbitrarily small.
+\end{proof}
+
+\section{A different model for turns longer than a slice}\label{sec:tick}
+Linux's fair scheduling code orders eligible entities by virtual deadline
+subject to implementation rules. It renews an exhausted slice from
+current virtual runtime and accounts actual execution in
+\texttt{update\_curr} \cite{linux}. This motivates the following separate
+mathematical model. It allows service beyond the advertised size,
+which violates $u\le r$ in Section~2.
+
+Take $m+1$ clients with fixed shares $f_i$ starting at zero. At each
+decision choose an $i$ minimizing $(S_i+R)/f_i$ among $S_i\le f_it$.
+Charge that client an uninterrupted turn in $[R,Q]$, $0<R\le Q$,
+then reconsider all clients. There is no wakeup, rounding, hierarchy,
+preemption within a turn or protection of the current task.
+Let $f=f_K$ and $f_*=\min_i f_i$.
+
+\begin{proposition}\label{prop:turn}
+At all times,
+\[
+ -(1-f)Q\le \lag_K\le (1-f_*)R+fm(Q-R).
+\]
+\end{proposition}
+\begin{proof}
+The lower bound follows by eligibility. For the upper bound it suffices
+to inspect decision boundaries since lag is affine on each turn.
+Let $d=(S_K(t)+R)/f$. If all previous turns were due by $d$, then
+$S_i(t)\le f_id+Q-R$ for every peer, whence
+$t-d\le m(Q-R)-R$. Otherwise consider the last turn due after $d$,
+starting at $s$ and belonging to $J\ne K$. Its owner cannot run again
+by time $t$ since its deadlines increase. At $s$ the head of $K$ had
+deadline at most $d$ and was ineligible, so $f(d-s)>R$ and its gain is
+less than $f(d-s)-R$. Each other peer served later had to be ineligible
+at $s$ and gains at most $f_i(d-s)+Q-R$. The gain of $J$ is at most
+$Q$. Summation gives $t-d\le m(Q-R)-f_J(d-s)$. In both cases use
+$\lag_K=R+f(t-d)$.
+\end{proof}
+
+\begin{theorem}[Exact constant-turn peak]\label{th:peak}
+Take all turns of length $Q$, a client of weight $x>1$, and $m$ peers
+of weight one. Put $\rho=R/Q$. For $x=k/l$ in lowest terms the maximum
+lag of the heavy client over time and tie orders is
+\begin{equation}\label{eq:tick}
+ \frac{Q}{x+m}\max\left\{
+ m\left(x-\frac{\ceil{l\rho(x-1)}}{l}\right),
+ x-\frac{\gcd(k,m)}{l}\right\}.
+\end{equation}
+If ties always favor the heavy client, replace $\ceil{l\rho(x-1)}$
+by $\floor{l\rho(x-1)}+1$. For irrational $x$ the supremum is
+\[
+ \frac{Q}{x+m}\max\{m(x-\rho(x-1)),x\}.
+\]
+\end{theorem}
+\begin{proof}
+Count time in turns. Peers of smaller count always precede those of
+larger count, because they are eligible whenever the latter are, and
+have earlier deadlines. In round $p+1$, $p\ge0$, the peers go from
+$p$ turns each to $p+1$. Just before the $a$th peer selection of that
+round, $1\le a\le m$, let $h$ be the heavy count. Throughout the wait
+for this selection a least-served peer is eligible if
+$h\ge xp-(a-1)$, and the heavy client is eligible if
+$h\le xp+x(a-1)/m$. The heavy deadline is earlier exactly when
+$h<xp+\rho(x-1)$.
+
+With peer priority on ties, the heavy count at the selection is
+\begin{equation}\label{eq:count}
+ h=\min\{\ceil{xp+\rho(x-1)},\ 1+\floor{xp+x(a-1)/m}\}.
+\end{equation}
+Indeed both thresholds are nondecreasing as $a$ increases. At a new
+round the preceding count is at most $\ceil{xp}$ since
+$x(p-1)+\rho(x-1)\le xp-1$. The first round starts at zero.
+Until the smaller threshold is reached the heavy client is eligible
+and wins. At the threshold the peer is eligible, since both thresholds
+are at least $\ceil{xp}$. This proves the formula inductively. Heavy
+priority replaces the first ceiling by one plus the floor. Arbitrary
+ties cannot yield a smaller count than peer priority.
+
+The largest lag occurs after a peer turn. In units of $Q/(x+m)$ it is
+the supremum of $x(mp+a)-mh$. Substitution of the minimum gives the
+maximum of two expressions. In the ceiling expression take $a=m$.
+The fractional parts of $xp$ fill the grid of step $1/l$ in $l$
+rounds, so the smallest possible
+$\ceil{xp+\rho(x-1)}-xp$ equals $\ceil{l\rho(x-1)}/l$.
+For the other expression let $j=mp+a-1$. The result is
+$x-m+m\{xj/m\}$, where braces denote fractional part.
+As $j$ runs through $0,\ldots,lm-1$ the grid step is
+$\gcd(k,m)/(lm)$. Both maxima repeat every $l$ rounds. The same argument
+handles heavy priority. For irrational $x$ the two fractional-part
+sequences are dense modulo one, giving the stated suprema.
+\end{proof}
+
+For example $x=256/9$, $m=16$, $R=2.8$ ms and $Q=4$ ms give
+$12.16$ ms at the end of round one and a peak of $13.28$ ms with
+peer priority. Taking $x=m=2n$, $R=1$, $Q=2$ gives lag $n$ after the
+first round. Thus the linear dependence in Proposition~\ref{prop:turn}
+is necessary for unrestricted weights. Linux's nice weights have a finite
+range. No assertion here requires Linux to use a constant four-millisecond
+turn.
+
+\section{Linux observations}\label{sec:data}
+
+\paragraph{Implementation boundary.}
+In the stable tree \cite{linux}, \code{pick\_eevdf} uses deadlines and
+eligibility with additional conditions. An augmented red-black tree
+allows the search to skip ineligible subtrees. The routine
+\code{update\_deadline} retains an unexhausted deadline and renews it
+from current virtual runtime plus a weight-adjusted slice on exhaustion.
+The comment at \code{entity\_lag} recalls a steady-state lag bound.
+The stored value is subject to a clamp involving a maximum slice and the
+tick. Clamping a stored value cannot undo service already received.
+Our results concern service and deadline rules. They leave the tree's
+search complexity untouched.
+
+\paragraph{Procedure.}
+We reanalyzed an archived series of 20 one-second trials from a single
+virtual environment reporting Linux 6.18.64 on x86-64. Seventeen
+CPU-bound workers shared one logical CPU. A separate sampler read
+\code{/proc/PID/sched} on another CPU, reading the nice-0 focal worker
+last. The 16 peers shared one nice value per trial, cycled in order
+$0,10,15,19$ five times. Recorded policy was 0 and the reported slice
+was 2.8 ms at both endpoints. We excluded the first 20 ms. The retained
+scans had monotone counters and unchanged migration and voluntary
+switch counts. The series had a separate exploratory run before it.
+
+The sampled lag estimate is the weighted mean virtual runtime of the
+workers minus the focal virtual runtime, in milliseconds for nice 0.
+Monotone peer readings bias this estimate downward compared with a
+simultaneous counter snapshot at the focal read. For each block of scans
+$i,\ldots,j$ with equal focal CPU and switch counters we also summed peer
+CPU increments from scan $i+1$ to $j$ and multiplied by the focal share.
+Both peer endpoints lie between the focal reads. We report the maximum
+such interval deficit in each trial. It measures change over a selected
+interval and can exceed the peak lag when the focal task started ahead.
+
+\begin{center}
+\small
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Peer nice & Focal share & Peak lag range & Median peak & Median deficit\\
+\midrule
+0   & 5.88\% & 3.995--4.664 & 4.380 & 5.802\\
+$+10$ & 36.78\% & 4.723--10.519 & 8.455 & 10.318\\
+$+15$ & 64.00\% & 12.068--21.655 & 13.389 & 12.859\\
+$+19$ & 81.01\% & 15.510--21.861 & 17.734 & 16.157\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+Five trials per row. Time columns are in milliseconds.
+\end{center}
+
+In the first $+15$ trial, scans 65--91 showed 78.171063 ms of focal
+service and 31 switches throughout. Peer increments from scans 66--91
+summed to 36.002434 ms, giving $0.64\cdot36.002434=23.04155776$ ms of
+interval deficit. The worker counters were sampled asynchronously and cover only the
+participating processes. Delayed accounting, other tasks, placement, timer
+behavior, and virtualization remain uncontrolled. This series cannot
+identify a cause, establish permanent share loss or validate the assumptions
+of Theorem~\ref{th:peak}. In particular, the illustrative $Q=4$ ms
+is not a measured hard cap.
+
+\section{Related work and the scope of priority}\label{sec:prior}
+
+\paragraph{Exact lengths and prior fairness results.}
+Tijdeman's chairman assignment problem \cite{tij} studies discrepancy in
+repeated discrete selections with prescribed proportions. Generalized
+processor sharing and its packet approximation \cite{pg} compare a packet
+server with an ideal fluid reference. Bennett and Zhang's
+$\mathrm{WF}^2\mathrm{Q}$ \cite{bz} combines eligibility and virtual finish
+order. These precedents help explain why a deadline-based proof can be
+tempting. A packet with known length does not produce a refund of
+announced but unused service. EEVDF explicitly separates request and
+quantum size and adds \eqref{eq:actual}. The exact-use restrictions above
+are essential when transferring a result across these models.
+
+\paragraph{Original formulations.}
+We compared the revised report \cite{tr} with the six-author,
+peer-reviewed paper \cite{rtss}. The latter's overview in Section~6
+uses a system-wide cap, whereas its displayed corollary restricts
+client $k$ alone. The accompanying discussion expressly claims
+independence from other clients' lengths. In both sources the
+actual-use update occurs before the fairness analysis. We found no
+restriction to exact use in the statement of the steady-system
+theorems. Restricting to exact use restores the individual historical
+bound, as the crossing proof shows. Jeffay and Goddard \cite{jg}
+discuss applications of lag bounds to real-time service. Their account
+also illustrates the use of eligibility based on current lag, a detail
+that must be distinguished from retaining the request tag across turns.
+
+\paragraph{Closest prior correction.}
+Goddard and Tang's RTSS 2000 work-in-progress paper \cite[Sec.~4]{gt}
+reports that unadjusted virtual deadlines can violate the 1996
+Theorem~1 when membership changes and weights are reassigned. It cites a
+longer technical memorandum \cite{memo}. Their correction treats changing
+shares. In Theorem~\ref{th:bad} every share is identically $1/3$.
+No deadline recomputation at membership changes can affect that trace.
+We located the memorandum's bibliographic reference but could not
+independently inspect its full text. We do not claim the first objection
+to Theorem~1 in general.
+
+\paragraph{Unknown costs.}
+Mace and coauthors \cite{mace} study bursty execution in concurrent
+thread pools, including retroactive correction of cost estimates and
+refunds after overestimation. Their study directly anticipates the
+importance of unpredictable costs. The statements here concern a
+single server, exact accounting of work, and a quantitative bound
+on the largest transient deficit of a different client. Eventual fairness
+after a refund is compatible with arbitrarily large transient errors.
+
+\paragraph{Linux history.}
+Yang \cite{yang} already used a heavy client of weight $m$ against $m$
+unit peers in an exact-turn comparison. Gao \cite{gao} discussed the
+effect of unequal custom slices on lag. Zijlstra and Guittot \cite{clamp}
+explicitly discuss the lag a short-slice task may accumulate while another
+runs a large slice and the additional effect of tick delay.
+The constant-turn analysis here uses equal nominal slices. Recent work
+on timer re-arming \cite{hr} and mixed database workloads \cite{db}
+addresses implementation and application behavior. Neither a long
+wait nor a Linux fairness concern by itself is new.
+
+\paragraph{Search limits.}
+As of December 21, 2026, we searched indexed papers, preprints,
+public code and archive results including arXiv, GitHub, Zenodo, and
+kernel mailing-list discussions. We followed the earlier report,
+the RTSS paper, the 2000 correction and related citations, searching
+both the full algorithm name and EEVDF with terms including
+lag, early completion, unused service, deadline, counterexample,
+unknown costs, and weight changes. We also searched for the cited
+technical memorandum by title and number. We located no earlier
+fixed-population disproof using a single peer refund, nor the sharp
+envelopes \eqref{eq:table} and \eqref{eq:both}. This is evidence for a
+narrow novelty claim. Indexing gaps, inaccessible material and
+different terminology prevent certification of priority.
+
+\section{Verification and remaining questions}
+The \href{https://github.com/vltanh/lean4-linux-eevdf}{companion repository}
+contains the Lean 4.19.0 development and reproducible tests.
+\code{EEVDF.Three} derives the entire symbolic trace from strict
+eligibility and deadline comparisons, verifies request renewal, and
+proves simultaneous unbounded loss and arbitrarily small relative error.
+\code{EEVDF.Pair} verifies the two inheritance examples.
+\code{EEVDF.Bound} proves the cutoff invariant for lists with entry,
+permutation, service and exit, followed by the affine and short-client
+bounds. \code{EEVDF.Envelope} derives the history-dependent lag and
+lateness inequalities. \code{EEVDF.Population} proves the two- and
+three-client upper bounds on projected peer histories.
+\code{EEVDF.Vector} proves the sum identity, cutoff comparison and
+weighted elimination used in Theorem~\ref{th:vector}.
+\code{EEVDF.Turns} verifies the linear first-round
+example in the separate model.
+
+The general Lean proofs use integer-scaled coordinates and explicit
+local hypotheses on a finite history. The guard for a late selection
+follows from the presence of a pending head below the cutoff, or from
+the clock condition before arrival. The prior request list supplies
+the historical endpoint inequalities. The embedding of a physical
+execution into these hypotheses, the real-valued limiting constructions,
+the matching lower bounds and the general peak formula are
+mathematical arguments in the text. We do not claim an end-to-end
+formal verification of these steps or of Linux source code.
+
+A second implementation precomputes request intervals and checks
+861 three-client prefixes against a dispatch simulator. A further exact
+implementation checks the sharpness construction in 108 settings,
+including split clients and both tie preferences. Other checks cover 54
+small-population constructions, 52,800 population bounds, 184,800
+individual bounds, 82,690 dynamic budget tests, and 3,024 parameter
+settings for the peak formula. A separate test checks 320 prescribed vectors and 38,400 additional
+bounds at dispatch boundaries. The two analyses of all 20 raw logs
+use different block scans. Finite tests supplement the symbolic proofs.
+
+\paragraph{Reading the formal statements.}
+In the three-client development, the parameters are $p=m-h$ and $h$.
+The state records cumulative service in the order $K,A,B$. Clock time
+is the sum of those three counters. The statement
+\code{Three.smallRelative} accepts arbitrary nonnegative integers $c,d$
+and gives one reachable state with both losses greater than $c$ and
+$d$ times the absolute error less than the announcement.
+Each transition requires a strict winner. No external trace is supplied
+to the proof.
+
+In the general bounds, the hypotheses express one dispatch at a time.
+For instance \code{Bound.residual} adds a final-turn cap to the amount
+left unused. \code{Bound.budget} gives the first inequality of
+\eqref{eq:bound}, without division, and \code{Bound.lateness} multiplies
+\eqref{eq:finish} by the positive client weight. The two peer slots in
+\code{Population} hold their service counters and a Boolean indicating
+which side of the cutoff each deadline occupies. A zero-weight slot
+represents an absent peer. Deleting the tracked turns is legitimate
+because those turns change neither peer coordinate. The parameter $c$
+in that file is the fixed final service used in Lemma~\ref{lem:vector}.
+
+\paragraph{Open questions.}
+Two natural questions remain. Can one obtain comparably simple exact
+envelopes when the \emph{entire} weight vector is prescribed and absolute errors are finite? Which
+peak formula replaces \eqref{eq:tick} when the turn lengths vary
+subject to measured constraints on timer updates and preemption?
+
+\clearpage
+\begin{thebibliography}{99}
+\bibitem{bz}
+J. C. R. Bennett and H. Zhang,
+\emph{$\mathrm{WF}^2\mathrm{Q}$: Worst-case fair weighted fair queueing},
+IEEE INFOCOM, 1996, 120--128.
+\bibitem{db}
+C.-E. Bilodeau-Savaria, J. K. Nidzwetzki, S. Scherzinger and B. Kemme,
+\href{https://doi.org/10.14778/3860016.3860030}{\emph{Unfair by design: eBPF-based scheduling of mixed database workloads}},
+Proc. VLDB Endow. \textbf{20} (2026), 649--662.
+\bibitem{gao}
+Z. Gao, \href{https://lkml.iu.edu/2401.1/04470.html}{\emph{Use tunable knob
+sysctl\_sched\_base\_slice as explicit time quanta}}, Linux Kernel Mailing List,
+January 11, 2024.
+\bibitem{gt}
+S. Goddard and J. Tang,
+\href{https://www.researchgate.net/publication/228727930_EEVDF_proportional_share_resource_allocation_revisited}{\emph{EEVDF proportional share resource allocation revisited}},
+21st IEEE Real-Time Systems Symposium, Work in Progress, 2000, 21--24.
+\bibitem{memo}
+S. Goddard and J. Tang, \emph{Practical solutions for proportional share
+resource allocation problems}, Technical Memorandum UNL-CSE-2000-514,
+University of Nebraska--Lincoln, October 2000. Cited via \cite[ref.~3]{gt}.
+\bibitem{jg}
+K. Jeffay and S. Goddard,
+\href{https://www.cs.unc.edu/~jeffay/papers/EMSOFT-01.pdf}{\emph{Rate-based resource allocation models for embedded systems}},
+EMSOFT, 2001.
+\bibitem{hr}
+S. Kaushik, \href{https://arxiv.org/abs/2611.19893}{\emph{Restoring fair hrtick re-arming after same-task repicks in the Linux EEVDF scheduler}},
+arXiv:2611.19893, 2026.
+\bibitem{docs}
+Linux kernel contributors, \href{https://docs.kernel.org/scheduler/sched-eevdf.html}{\emph{EEVDF scheduler}}, Linux kernel documentation.
+\bibitem{linux}
+Linux kernel contributors,
+\href{https://github.com/gregkh/linux/blob/v6.18.64/kernel/sched/fair.c}{\emph{kernel/sched/fair.c}},
+Linux stable v6.18.64. The source revision is identified by Git blob \texttt{fbc277c6963c5ce26ed0\allowbreak d29ca8fc71499eefc210}.
+\bibitem{mace}
+J. Mace, P. Bodik, M. Musuvathi, R. Fonseca and K. Varadarajan,
+\href{https://doi.org/10.1145/2934872.2934878}{\emph{2DFQ: Two-dimensional fair queuing for multi-tenant cloud services}},
+ACM SIGCOMM, 2016.
+\bibitem{pg}
+A. K. Parekh and R. G. Gallager, \emph{A generalized processor sharing
+approach to flow control in integrated services networks: The single-node
+case}, IEEE/ACM Trans. Networking \textbf{1} (1993), 344--357.
+\bibitem{tr}
+I. Stoica and H. Abdel-Wahab,
+\href{https://people.eecs.berkeley.edu/~istoica/papers/eevdf-tr-95.pdf}{\emph{Earliest eligible virtual deadline first: A flexible and accurate mechanism for proportional share resource allocation}},
+Old Dominion University, TR-95-22, 1995, revised January 26, 1996.
+\bibitem{rtss}
+I. Stoica, H. Abdel-Wahab, K. Jeffay, S. K. Baruah, J. E. Gehrke
+and C. G. Plaxton,
+\href{https://doi.org/10.1109/REAL.1996.563725}{\emph{A proportional share resource allocation algorithm for real-time, time-shared systems}},
+17th IEEE Real-Time Systems Symposium, 1996, 288--299.
+\bibitem{tij}
+R. Tijdeman, \href{https://doi.org/10.1016/0012-365X(80)90269-1}{\emph{The chairman assignment problem}},
+Discrete Math. \textbf{32} (1980), 323--330.
+\bibitem{yang}
+T. Yang, \href{https://lkml.iu.edu/0705.0/1290.html}{\emph{Re: [patch] CFS scheduler, -v8}},
+Linux Kernel Mailing List, May 2, 2007.
+\bibitem{clamp}
+P. Zijlstra and V. Guittot,
+\href{https://lkml.iu.edu/2506.1/09033.html}{\emph{Increase max lag clamping}},
+Linux Kernel Mailing List, June 13, 2025.
+\end{thebibliography}
+\end{document}

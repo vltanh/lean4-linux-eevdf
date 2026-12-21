@@ -1,0 +1,13 @@
+Prescribed-share sharpness examples checked 108
+f=1/2 E=1 r=u=1 n= 1 965/1088 421/544
+f=1/2 E=1 r=u=1 n= 2 88609/74496 51361/37248
+f=1/2 E=1 r=u=1 n= 4 882271/656384 554079/328192
+f=1/2 E=1 r=u=1 n= 8 80533429/56635392 52215733/28317696
+Dynamic joins, exits, budget checks 895 415 82690
+Constant-turn parameter sets 3024
+Peak in microseconds 13280
+Flat interval, peer nanoseconds and focal shortfall 36002434 576038944/25
+nice 0 3.995 4.664 4.38 5.802
+nice 10 4.723 10.519 8.455 10.318
+nice 15 12.068 21.655 13.389 12.859
+nice 19 15.51 21.861 17.734 16.157

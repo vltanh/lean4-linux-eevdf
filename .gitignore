@@ -1,0 +1,9 @@
+.lake/
+__pycache__/
+*.pyc
+paper/*.aux
+paper/*.out
+paper/*.log
+experiments/data/
+experiments/replication/
+experiments/worker

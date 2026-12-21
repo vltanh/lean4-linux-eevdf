@@ -1,0 +1,6 @@
+name = "eevdf"
+version = "0.1.0"
+defaultTargets = ["EEVDF"]
+
+[[lean_lib]]
+name = "EEVDF"
